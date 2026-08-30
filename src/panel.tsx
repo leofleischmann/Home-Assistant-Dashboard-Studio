@@ -3,6 +3,8 @@ import { hassStore } from './sdk/hass/stores/hassStore';
 import type { AppHass } from './sdk/hass/types';
 import { mountStudio } from './mount';
 import { panelStore } from './studio/panelStore';
+// Defines the Lovelace card element; the loader shell imports this module.
+import './card';
 
 // MUST match PANEL_TAG in custom_components/homeassistant_dashboard_studio/const.py
 const TAG = 'homeassistant-dashboard-studio-panel';

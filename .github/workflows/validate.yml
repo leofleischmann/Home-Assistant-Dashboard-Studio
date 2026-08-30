@@ -37,10 +37,10 @@ jobs:
           dir=custom_components/homeassistant_dashboard_studio
           shopt -s nullglob
           mismatched=()
-          for f in "$dir"/dashboard.v*.js "$dir"/studio-editor.v*.js; do
+          for f in "$dir"/dashboard.v*.js "$dir"/studio-editor.v*.js "$dir"/card-loader.v*.js; do
             base=$(basename "$f")
             case "$base" in
-              "dashboard.v${v}.js"|"studio-editor.v${v}.js") ;;
+              "dashboard.v${v}.js"|"studio-editor.v${v}.js"|"card-loader.v${v}.js") ;;
               *) mismatched+=("$base") ;;
             esac
           done
@@ -50,6 +50,7 @@ jobs:
           fi
           test -f "$dir/dashboard.v${v}.js"
           test -f "$dir/studio-editor.v${v}.js"
+          test -f "$dir/card-loader.v${v}.js"
 
       - name: Check default dashboard compiles
         run: npm run check:default
@@ -95,7 +96,7 @@ jobs:
         shell: bash
         run: |
           v=$(jq -r .version custom_components/homeassistant_dashboard_studio/manifest.json)
-          for f in "dashboard.v${v}.js" "studio-editor.v${v}.js"; do
+          for f in "dashboard.v${v}.js" "studio-editor.v${v}.js" "card-loader.v${v}.js"; do
             if ! git diff --quiet -- "custom_components/homeassistant_dashboard_studio/$f"; then
               echo "::error::custom_components/.../$f is stale."
               echo "Run 'npm run build' and commit the result."

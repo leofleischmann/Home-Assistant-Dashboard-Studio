@@ -50,6 +50,30 @@ export default function Dashboard() {
 > to freeze: `--only A,B` / `--except A,B` choose widgets, `--list` shows what's ejectable per
 > file, `--dry` previews. Unselected (nested) widgets stay imports. One-way by design.
 
+### Run a dashboard as a Lovelace card (and make it your default)
+
+Sidebar entries are **custom panels**, and HA's default-dashboard picker only
+lists its own built-in panels plus Lovelace dashboards — a custom panel can never
+appear there. The card closes that gap:
+
+1. **Settings → Dashboards → Add dashboard**
+2. Add a view of type **Panel (1 card)** — masonry/sections squeeze a dashboard into one column
+3. **Add card → Manual**:
+
+```yaml
+type: custom:dashboard-studio-card
+project: home                                    # omit → workspace's active project
+height: calc(100vh - var(--header-height, 56px)) # omit → card shrinks to its content
+```
+
+From there it is an ordinary dashboard: selectable as the default, sortable in the
+sidebar, per-user visibility. Editing stays in the panel; the card only renders.
+
+No resource to register by hand — the integration injects a ~3 kB loader that
+pulls the panel bundle in only once a card is actually rendered. After an update,
+hard-reload the frontend once (HA's service worker caches the page that
+references the loader).
+
 | Topic | Notes |
 | --- | --- |
 | **Multiple dashboards** | One sidebar entry per project; rename updates the sidebar title on save |
@@ -57,6 +81,7 @@ export default function Dashboard() {
 | **Insert entities** | **⚡ Sensor / Action** — value, service, template, ID, or **widgets (eject)** + gallery |
 | **Widgets = eject** | The inserter copies a widget's source into your dashboard (folded `#region`, nested widgets cascade) and drops the `<Tag/>` — fully editable, and SDK changes can't break it. Importing from `@ha/ui` directly (as above) still works too. |
 | **Modules** | `@ha`, `@ha/ui`, `@ha/layout`, `@ha/format`, `react` only |
+| **Lovelace card** | `custom:dashboard-studio-card` renders a project inside a normal dashboard — see above |
 | **Mobile** | View-only, no editor |
 
 ### SDK (short)
@@ -101,10 +126,10 @@ After `sync:pull`, entity types (`ha-entities.d.ts`, `ENTITIES.md`) and `SDK-REF
 ## Contributing to the panel itself
 
 ```bash
-npm run build   # → custom_components/.../dashboard.v*.js (also regenerates the embedded
-                #   default project + eject sources)
+npm run build   # → custom_components/.../dashboard.v*.js + card-loader.v*.js (also
+                #   regenerates the embedded default project + eject sources)
 npm run lint    # ESLint — no-console, no-debugger, react-hooks rules
-npm test        # Vitest — eject generator, freeze logic, CLI⇄studio consistency
+npm test        # Vitest — eject generator, freeze logic, CLI⇄studio + card-loader drift
 ```
 
 Add a new importable module (`@ha/…`) in [`src/sdk/modules.ts`](src/sdk/modules.ts) — the
@@ -115,6 +140,14 @@ metadata in a `defineWidget()` descriptor right next to the component
 no separate metadata tree. Eject sources are generated automatically via
 `npm run gen:eject-sources` (run by `build`) — no per-widget maintenance.
 Starter dashboard: [`default-dashboard/`](default-dashboard/).
+
+The Lovelace card lives in [`src/card.tsx`](src/card.tsx) and ships inside the panel
+bundle. `custom_components/.../card-loader.v*.js` is generated during `build` from
+[`scripts/card-loader-source.mjs`](scripts/card-loader-source.mjs) and registered with
+`add_extra_js_url`: it loads on every frontend page but stays a few hundred lines, and
+imports the bundle only when a card actually renders. Element tag and bundle URL are
+mirrored across the card, the loader and `panels.py` — [`tests/card-loader.test.ts`](tests/card-loader.test.ts)
+fails if they drift.
 
 The `@ha` data layer is split by concern: `hass/sources/` (framework-agnostic
 fetchers + caches), `hass/stores/` (reactive state singletons), and `hass/hooks/`

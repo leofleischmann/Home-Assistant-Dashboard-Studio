@@ -9,7 +9,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, SIGNAL_WORKSPACE_UPDATED
-from .panels import async_sync_sidebar_panels, async_unregister_all_panels
+from .panels import (
+    async_remove_card_loader,
+    async_sync_sidebar_panels,
+    async_unregister_all_panels,
+)
 from .store import DashboardStore
 from . import websocket_api
 
@@ -42,5 +46,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unsub:
         unsub()
     await async_unregister_all_panels(hass)
+    async_remove_card_loader(hass)
     domain_data.pop("store", None)
     return True

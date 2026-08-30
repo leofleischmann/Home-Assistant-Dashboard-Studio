@@ -25,26 +25,58 @@ DEFAULT_FALLBACK_TITLE = "Dashboard"
 
 
 async def async_ensure_static_assets(hass: HomeAssistant) -> str:
-    """Serve integration static files once; return versioned dashboard module URL."""
+    """Serve integration static files; return the versioned dashboard module URL.
+
+    Both steps are guarded separately: the static path may only be registered
+    once per HA run, but the card loader is removed on unload and has to come
+    back when the entry is reloaded.
+    """
     domain_data = hass.data.setdefault(DOMAIN, {})
-    if domain_data.get("static_registered"):
-        return domain_data["module_url"]
-
-    panel_dir = Path(__file__).parent
-    static_url = f"/{DOMAIN}"
-    # Bundle filenames are version-stamped (dashboard.v{version}.js), so a version
-    # bump always busts the cache — safe to let the browser cache the ~640 KB
-    # module instead of re-downloading it on every panel load.
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(static_url, str(panel_dir), cache_headers=True)]
-    )
-
     integration = await async_get_integration(hass, DOMAIN)
-    module_url = f"{static_url}/dashboard.v{integration.version}.js"
-    domain_data["static_registered"] = True
-    domain_data["module_url"] = module_url
-    _LOGGER.debug("[Debug dashboard_panels]: static assets at %s", module_url)
+    static_url = f"/{DOMAIN}"
+
+    if not domain_data.get("static_registered"):
+        panel_dir = Path(__file__).parent
+        # Bundle filenames are version-stamped (dashboard.v{version}.js), so a version
+        # bump always busts the cache — safe to let the browser cache the ~640 KB
+        # module instead of re-downloading it on every panel load.
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(static_url, str(panel_dir), cache_headers=True)]
+        )
+        domain_data["static_registered"] = True
+        domain_data["module_url"] = f"{static_url}/dashboard.v{integration.version}.js"
+
+    if not domain_data.get("card_loader_url"):
+        # Lovelace card loader — a few hundred bytes, loaded on every frontend
+        # page. It pulls the panel bundle only once a card is actually rendered,
+        # so a Studio project can live inside a normal Lovelace dashboard (and
+        # thus be picked as the default dashboard, which custom panels cannot).
+        card_loader_url = f"{static_url}/card-loader.v{integration.version}.js"
+        frontend.add_extra_js_url(hass, card_loader_url)
+        domain_data["card_loader_url"] = card_loader_url
+
+    module_url: str = domain_data["module_url"]
+    _LOGGER.debug(
+        "[Debug dashboard_panels]: static assets at %s (card loader %s)",
+        module_url,
+        domain_data["card_loader_url"],
+    )
     return module_url
+
+
+@callback
+def async_remove_card_loader(hass: HomeAssistant) -> None:
+    """Stop injecting the Lovelace card loader (integration unload)."""
+    domain_data = hass.data.get(DOMAIN, {})
+    url = domain_data.pop("card_loader_url", None)
+    if not url:
+        return
+    try:
+        frontend.remove_extra_js_url(hass, url)
+    except KeyError:
+        # Already gone (e.g. two config entries removed back to back).
+        pass
+    _LOGGER.debug("[Debug dashboard_panels]: removed card loader %s", url)
 
 
 def _projects_for_sync(workspace: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
