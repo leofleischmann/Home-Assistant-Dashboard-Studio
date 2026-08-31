@@ -2,7 +2,7 @@
 
 export function normalize(input: string): string {
   let p = input.trim().replace(/^\/+/, '');
-  if (!/\.(tsx?|jsx?)$/.test(p)) p += '.tsx';
+  if (p !== 'packages.json' && !/\.(tsx?|jsx?)$/.test(p)) p += '.tsx';
   return p;
 }
 

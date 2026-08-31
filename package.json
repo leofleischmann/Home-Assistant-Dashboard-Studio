@@ -1,7 +1,7 @@
 {
   "name": "homeassistant_dashboard_studio",
   "private": true,
-  "version": "0.0.22",
+  "version": "0.0.24",
   "type": "module",
   "description": "Home Assistant Dashboard Studio - pro-code Home Assistant dashboard as a custom panel, installable via HACS.",
   "scripts": {
@@ -12,6 +12,7 @@
     "embed:default": "node scripts/embed-default-project.mjs",
     "check:default": "node scripts/check-default-project.mjs && tsc --noEmit -p default-dashboard",
     "check:dashboard": "node scripts/validate-dashboard.mjs",
+    "doctor": "node scripts/doctor.mjs",
     "gen:types": "node scripts/gen-entity-types.mjs",
     "gen:sdk-reference": "node scripts/gen-sdk-reference.mjs",
     "gen:eject-sources": "node scripts/gen-eject-sources.mjs",

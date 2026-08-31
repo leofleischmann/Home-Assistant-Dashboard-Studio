@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { transform } from 'sucrase';
-import { registry } from '../sdk/runtime';
+import { availableModules, registry } from '../sdk/runtime';
+import { PACKAGES_FILE } from './packages';
 import type { Project } from './project';
 import { extractImports, resolveModule } from './moduleResolve';
 
@@ -24,6 +25,13 @@ const dependents = new Map<string, Set<string>>();
 function resolve(files: Record<string, string>, importer: string, request: string): string {
   const resolved = resolveModule(files, importer, request, (r) => r in registry);
   if (resolved === null) {
+    if (!request.startsWith('.')) {
+      throw new Error(
+        `Unbekanntes Modul '${request}' (importiert in ${importer}). ` +
+          `Entweder ein SDK-Modul (${availableModules.join(', ')}) oder in ` +
+          `${PACKAGES_FILE} eintragen, z. B. { "${request}": "1.2.3" }.`,
+      );
+    }
     throw new Error(
       `Datei nicht gefunden: '${request}' (importiert in ${importer})`,
     );

@@ -8,6 +8,7 @@ import { ErrorBoundary } from './sdk/ui/ErrorBoundary';
 import { OVERLAY_ROOT_ID, PANEL_ROOT_ID, RenderRootContext } from './sdk/renderRoot';
 import { sdkPanelCss } from './panel-styles';
 import { compileProject } from './studio/compile';
+import { preloadPackages } from './studio/externals';
 import { loadStudioState } from './studio/storage';
 
 /**
@@ -45,18 +46,20 @@ function CardApp({ projectId }: { projectId?: string }) {
     if (!ready) return;
     let cancelled = false;
 
-    void loadStudioState(projectId).then((state) => {
-      if (cancelled) return;
-      try {
+    void loadStudioState(projectId)
+      .then(async (state) => {
+        // Declared packages have to be registered before the sync compile.
+        await preloadPackages(state.project);
+        if (cancelled) return;
         // No 'all' invalidation: the panel may render the same caches next door.
         const Compiled = compileProject(state.project);
         setDashboard(() => Compiled);
         setError(null);
         setVersion((v) => v + 1);
-      } catch (err) {
-        setError((err as Error).message);
-      }
-    });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError((err as Error).message);
+      });
 
     return () => {
       cancelled = true;

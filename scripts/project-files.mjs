@@ -10,6 +10,8 @@ export const DEFAULT_DASHBOARD_DIR = join(ROOT, 'default-dashboard');
 export const PERSONAL_DASHBOARD_DIR = join(ROOT, 'dashboard');
 export const ENTRY_DEFAULT = 'dashboard.tsx';
 export const CODE_RE = /\.(tsx?|jsx?)$/;
+/** Dependency manifest — the one non-code file a project may carry. */
+export const PACKAGES_FILE = 'packages.json';
 
 /** Normalize to LF so embed output is identical on Windows and Linux CI. */
 export function normalizeLineEndings(text) {
@@ -18,6 +20,7 @@ export function normalizeLineEndings(text) {
 
 /** Dashboard source only — excludes VS Code helpers like `ha-entities.d.ts`. */
 export function isDashboardCodeFile(name) {
+  if (name === PACKAGES_FILE) return true;
   return CODE_RE.test(name) && !name.endsWith('.d.ts');
 }
 

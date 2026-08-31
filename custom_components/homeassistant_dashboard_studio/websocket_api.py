@@ -12,11 +12,15 @@ from .const import (
     DOMAIN,
     SIGNAL_WORKSPACE_UPDATED,
     WS_TYPE_GET_WORKSPACE,
+    WS_TYPE_LIST_PACKAGES,
+    WS_TYPE_REMOVE_PACKAGE,
     WS_TYPE_SAVE_WORKSPACE,
     WS_TYPE_SUBSCRIBE_WORKSPACE,
+    WS_TYPE_VENDOR_PACKAGES,
 )
 from .integration_options import workspace_message
 from .panels import async_sync_sidebar_panels
+from .vendor import async_ensure_packages, async_list_packages, async_remove_package
 
 
 def async_setup(hass: HomeAssistant) -> None:
@@ -24,6 +28,9 @@ def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_get_workspace)
     websocket_api.async_register_command(hass, ws_save_workspace)
     websocket_api.async_register_command(hass, ws_subscribe_workspace)
+    websocket_api.async_register_command(hass, ws_vendor_packages)
+    websocket_api.async_register_command(hass, ws_list_packages)
+    websocket_api.async_register_command(hass, ws_remove_package)
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_TYPE_GET_WORKSPACE})
@@ -75,3 +82,49 @@ async def ws_subscribe_workspace(hass: HomeAssistant, connection, msg: dict) -> 
     connection.send_message(
         websocket_api.event_message(msg["id"], workspace_message(hass, workspace))
     )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_TYPE_VENDOR_PACKAGES,
+        vol.Required("packages"): [
+            {vol.Required("name"): str, vol.Required("version"): str}
+        ],
+    }
+)
+@websocket_api.async_response
+async def ws_vendor_packages(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Return local URLs for the given packages, downloading what is missing.
+
+    Only admins trigger downloads; everyone else gets whatever is already
+    stored. The panel falls back to the CDN for the rest, so a viewer without
+    admin rights still sees the dashboard.
+    """
+    urls = await async_ensure_packages(
+        hass,
+        msg["packages"],
+        allow_download=bool(connection.user and connection.user.is_admin),
+    )
+    connection.send_result(msg["id"], {"urls": urls})
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_TYPE_LIST_PACKAGES})
+@websocket_api.async_response
+async def ws_list_packages(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Everything currently stored locally."""
+    connection.send_result(msg["id"], {"packages": await async_list_packages(hass)})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_TYPE_REMOVE_PACKAGE,
+        vol.Required("name"): str,
+        vol.Required("version"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_remove_package(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Delete one stored package."""
+    removed = await async_remove_package(hass, msg["name"], msg["version"])
+    connection.send_result(msg["id"], {"removed": removed})

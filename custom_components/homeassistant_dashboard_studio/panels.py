@@ -17,6 +17,7 @@ from .const import (
     PANEL_TAG,
     panel_url_path,
 )
+from .vendor import async_ensure_vendor_dir
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +46,14 @@ async def async_ensure_static_assets(hass: HomeAssistant) -> str:
         )
         domain_data["static_registered"] = True
         domain_data["module_url"] = f"{static_url}/dashboard.v{integration.version}.js"
+
+    if not domain_data.get("vendor_registered"):
+        # Downloaded npm packages, served from HA so dashboards work offline.
+        vendor_path = await async_ensure_vendor_dir(hass)
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(f"{static_url}/vendor", str(vendor_path), cache_headers=True)]
+        )
+        domain_data["vendor_registered"] = True
 
     if not domain_data.get("card_loader_url"):
         # Lovelace card loader — a few hundred bytes, loaded on every frontend

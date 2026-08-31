@@ -17,6 +17,7 @@ import { projectUsesDefaultDashboardStyles } from '../lib/projectUsesDefaultStyl
 import { syncDefaultDashboardStyles } from '../mount';
 import { useRenderRoot } from './shadowRoot';
 import { clearCompileCache, compileProject } from './compile';
+import { preloadPackages } from './externals';
 import {
   isLocalDashboardMode,
   loadStudioState,
@@ -208,25 +209,34 @@ export default function Studio() {
     if (!isDevPreview && mode !== 'edit' && hasCompiledRef.current) return;
 
     const delay = !isDevPreview && mode === 'edit' ? 300 : 0;
+    let cancelled = false;
     const handle = setTimeout(() => {
-      try {
-        const invalidate = fullRebuildRef.current
-          ? 'all'
-          : (changedPathRef.current ?? undefined);
-        fullRebuildRef.current = false;
-        changedPathRef.current = null;
+      const invalidate = fullRebuildRef.current
+        ? 'all'
+        : (changedPathRef.current ?? undefined);
+      fullRebuildRef.current = false;
+      changedPathRef.current = null;
 
-        const Compiled = compileProject(project, invalidate);
-        setDashboard(() => Compiled);
-        setVersion((v) => v + 1);
-        setError(null);
-        hasCompiledRef.current = true;
-      } catch (err) {
-        setError((err as Error).message);
-      }
+      // Packages first: compileProject() is synchronous and resolves imports
+      // against the registry, so they have to be in place before it runs.
+      void preloadPackages(project)
+        .then(() => {
+          if (cancelled) return;
+          const Compiled = compileProject(project, invalidate);
+          setDashboard(() => Compiled);
+          setVersion((v) => v + 1);
+          setError(null);
+          hasCompiledRef.current = true;
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) setError((err as Error).message);
+        });
     }, delay);
 
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
   }, [project, mode, loaded]);
 
   useEffect(() => {

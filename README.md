@@ -50,6 +50,33 @@ export default function Dashboard() {
 > to freeze: `--only A,B` / `--except A,B` choose widgets, `--list` shows what's ejectable per
 > file, `--dry` previews. Unselected (nested) widgets stay imports. One-way by design.
 
+### npm packages
+
+A project declares what it needs in `packages.json`:
+
+```json
+{ "date-fns": "4.1.0", "chroma-js": "3.1.2", "recharts": "2.15.0" }
+```
+
+and then imports it like any other module:
+
+```tsx
+import { format } from 'date-fns';
+import chroma from 'chroma-js';
+```
+
+Exact versions only — a range would let a package change under a dashboard.
+
+The integration downloads each package **once** and serves it from Home
+Assistant itself, so dashboards keep working without internet and no CDN sees
+what the household runs. Downloads are admin-only; until something is stored,
+the panel falls back to the CDN, so a viewer still gets the dashboard.
+
+React packages work as well: their `react` import is bound to the panel's own
+React, because two React copies break every hook. A package that needs anything
+else the panel cannot supply is refused with a message naming the dependency
+instead of failing somewhere deep in the browser.
+
 ### Run a dashboard as a Lovelace card (and make it your default)
 
 Sidebar entries are **custom panels**, and HA's default-dashboard picker only
@@ -80,7 +107,7 @@ references the loader).
 | **Files** | Multi-file projects in the file panel; `./components/Card.tsx` imports work. ⌂ = entry file |
 | **Insert entities** | **⚡ Sensor / Action** — value, service, template, ID, or **widgets (eject)** + gallery |
 | **Widgets = eject** | The inserter copies a widget's source into your dashboard (folded `#region`, nested widgets cascade) and drops the `<Tag/>` — fully editable, and SDK changes can't break it. Importing from `@ha/ui` directly (as above) still works too. |
-| **Modules** | `@ha`, `@ha/ui`, `@ha/layout`, `@ha/format`, `react` only |
+| **Modules** | `@ha`, `@ha/ui`, `@ha/layout`, `@ha/format`, `react` — plus anything in `packages.json` |
 | **Lovelace card** | `custom:dashboard-studio-card` renders a project inside a normal dashboard — see above |
 | **Mobile** | View-only, no editor |
 
@@ -113,6 +140,7 @@ npm run dev                        # preview + entity snippets
 ### SDK reference & AI tools
 
 ```bash
+npm run doctor              # check a running HA against this checkout
 npm run gen:sdk-reference   # docs/sdk-reference.json + .md (no HA needed)
 npm run gen:all               # SDK reference + entity types (needs .env.local)
 ```
@@ -140,6 +168,14 @@ metadata in a `defineWidget()` descriptor right next to the component
 no separate metadata tree. Eject sources are generated automatically via
 `npm run gen:eject-sources` (run by `build`) — no per-widget maintenance.
 Starter dashboard: [`default-dashboard/`](default-dashboard/).
+
+npm packages: [`src/studio/packages.mjs`](src/studio/packages.mjs) holds the manifest rules,
+the CDN url and the import rewrite (plain JS, shared with the Node compile check like
+`moduleResolve.mjs`). [`src/studio/externals.ts`](src/studio/externals.ts) loads a package
+before `compileProject()` runs — that call is synchronous, so everything a project imports
+has to be in the registry first. [`vendor.py`](custom_components/homeassistant_dashboard_studio/vendor.py)
+stores the downloads under `.storage`; it mirrors the naming rules, and
+[`tests/packages.test.ts`](tests/packages.test.ts) fails if the two drift.
 
 The Lovelace card lives in [`src/card.tsx`](src/card.tsx) and ships inside the panel
 bundle. `custom_components/.../card-loader.v*.js` is generated during `build` from
