@@ -53,12 +53,12 @@ function writeEntityTypeFiles(root, states) {
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "allowImportingTsExtensions": false,
-    "baseUrl": "..",
     "paths": {
-      "@ha": ["src/sdk/hass/hooks.ts"],
-      "@ha/ui": ["src/sdk/ui/index.ts"],
-      "@ha/layout": ["src/sdk/ui/layout.tsx"],
-      "@ha/format": ["src/sdk/format.ts"]
+      "@ha": ["../src/sdk/hass/hooks.ts"],
+      "@ha/ui": ["../src/sdk/ui/index.ts"],
+      "@ha/layout": ["../src/sdk/ui/layout.tsx"],
+      "@ha/format": ["../src/sdk/format.ts"],
+      "@ha/debug": ["../src/sdk/debug/index.ts"]
     }
   },
   "include": ["./**/*.ts", "./**/*.tsx", "ha-entities.d.ts", "../src/vite-env.d.ts"]
