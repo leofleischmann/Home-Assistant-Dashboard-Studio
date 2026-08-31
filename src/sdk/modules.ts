@@ -30,9 +30,9 @@ export interface SdkModule {
    */
   public: boolean;
   /**
-   * Source entry relative to the repo root — the single source for the
-   * `tsconfig.json` path and SDK-reference tooling. Empty for bundler-provided
-   * modules (react) that have no `@ha/*` path mapping.
+   * Source entry relative to the repo root, with leading `./` so it matches
+   * `tsconfig.json` paths (no baseUrl). Empty for bundler-provided modules
+   * (react) that have no `@ha/*` path mapping.
    */
   source: string;
 }
@@ -40,9 +40,11 @@ export interface SdkModule {
 export const sdkModules: SdkModule[] = [
   { name: 'react', module: React, public: false, source: '' },
   { name: 'react/jsx-runtime', module: ReactJsxRuntime, public: false, source: '' },
-  { name: '@ha', module: hassApi, public: true, source: 'src/sdk/hass/hooks.ts' },
-  { name: '@ha/ui', module: ui, public: true, source: 'src/sdk/ui/index.ts' },
-  { name: '@ha/layout', module: layout, public: true, source: 'src/sdk/ui/layout.tsx' },
-  { name: '@ha/format', module: format, public: true, source: 'src/sdk/format.ts' },
-  { name: '@ha/debug', module: debug, public: true, source: 'src/sdk/debug/index.ts' },
+  // source muss 1:1 dem tsconfig `paths`-Eintrag entsprechen (ohne baseUrl
+  // verlangt TypeScript relative Pfade mit `./` bzw. `../`).
+  { name: '@ha', module: hassApi, public: true, source: './src/sdk/hass/hooks.ts' },
+  { name: '@ha/ui', module: ui, public: true, source: './src/sdk/ui/index.ts' },
+  { name: '@ha/layout', module: layout, public: true, source: './src/sdk/ui/layout.tsx' },
+  { name: '@ha/format', module: format, public: true, source: './src/sdk/format.ts' },
+  { name: '@ha/debug', module: debug, public: true, source: './src/sdk/debug/index.ts' },
 ];
