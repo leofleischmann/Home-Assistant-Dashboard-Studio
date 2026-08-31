@@ -56,7 +56,10 @@ export default defineConfig(({ command, mode }) => {
         ? { 'process.env.NODE_ENV': JSON.stringify('production') }
         : {},
     build: {
-      target: 'esnext',
+      // Nicht esnext: der Card-Loader und das Panel-Bundle laufen im Companion
+      // WebView. Android System WebView hinkt iOS oft hinterher; es2020 deckt
+      // ?? / optional chaining ab, ohne Syntax die aeltere WebViews killt.
+      target: 'es2020',
       outDir: 'dist',
       emptyOutDir: true,
       rollupOptions: {
