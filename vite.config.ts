@@ -28,6 +28,14 @@ export default defineConfig(({ command, mode }) => {
       command === 'serve' && hassUrl
         ? {
             proxy: {
+              // Vendored npm packages (packages.json) come back from HA as a
+              // path relative to the HA origin. In dev the panel runs on Vite,
+              // so without this proxy the request lands on the SPA fallback and
+              // the "module" is index.html ("Unexpected token '<'").
+              '/homeassistant_dashboard_studio/vendor/': {
+                target: hassUrl,
+                changeOrigin: true,
+              },
               '/__ha-api/': {
                 target: hassUrl,
                 changeOrigin: true,
