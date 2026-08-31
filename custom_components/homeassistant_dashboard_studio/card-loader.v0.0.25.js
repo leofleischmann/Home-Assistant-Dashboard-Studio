@@ -1,5 +1,5 @@
 /**
- * Home Assistant Dashboard Studio – Lovelace-Card-Loader v0.0.24
+ * Home Assistant Dashboard Studio – Lovelace-Card-Loader v0.0.25
  *
  * GENERIERT von scripts/copy-dashboard.mjs – nicht von Hand bearbeiten.
  *
@@ -7,7 +7,7 @@
  * eine Karte tatsaechlich gerendert wird. Die eigentliche Implementierung
  * steckt in src/card.tsx und meldet sich als IMPL_TAG an.
  */
-const IMPL_URL = '/homeassistant_dashboard_studio/dashboard.v0.0.24.js';
+const IMPL_URL = '/homeassistant_dashboard_studio/dashboard.v0.0.25.js';
 const IMPL_TAG = 'homeassistant-dashboard-studio-card-impl';
 const CARD_TAG = 'dashboard-studio-card';
 

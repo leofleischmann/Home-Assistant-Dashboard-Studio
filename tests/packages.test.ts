@@ -103,6 +103,19 @@ describe('import rewriting', () => {
     });
     expect(unresolved).toEqual(['vue']);
   });
+
+  it('ignores English "from" inside minified .concat string chains (Rive etc.)', () => {
+    const source =
+      'console.warn("Failed to load WASM from ".concat(d," (").concat(T.message,")"));' +
+      'import{useState}from"react";';
+    const { code, unresolved } = rewriteImports(source, {
+      baseUrl,
+      resolveBare: shim,
+    });
+    expect(unresolved).toEqual([]);
+    expect(code).toContain('"Failed to load WASM from ".concat(d,');
+    expect(code).toContain('from"blob:SHIM"');
+  });
 });
 
 describe('react shim module', () => {

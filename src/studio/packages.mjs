@@ -37,6 +37,19 @@ const STUB_TARGET_RE = /export\s*\*\s*from\s*["'](\/[^"']+\.mjs)["']/;
 /** `from"x"`, `import"x"`, `import("x")`, `export … from "x"`. */
 const SPECIFIER_RE = /\b(from|import|export)(\s*\(\s*|\s+|\s*)(['"])([^'"\n]+)\3/g;
 
+/**
+ * Minified bundles often contain English `"… from ".concat(x,"…")` which the
+ * regex above also matches. Real module specifiers are URLs, relative paths,
+ * or bare package names — everything else is left untouched.
+ */
+function looksLikeSpecifier(specifier) {
+  if (/^(?:https?:|blob:|data:)/.test(specifier)) return true;
+  if (/^\.{0,2}\//.test(specifier)) return true;
+  return /^(?:@[a-zA-Z0-9][\w.-]*\/)?[a-zA-Z0-9][\w.-]*(?:\/[\w.+\-]+)*$/.test(
+    specifier,
+  );
+}
+
 export class PackageManifestError extends Error {}
 
 /**
@@ -116,6 +129,9 @@ export function rewriteImports(code, { baseUrl, resolveBare }) {
   const out = code.replace(
     SPECIFIER_RE,
     (full, keyword, gap, quote, specifier) => {
+      // `"load from ".concat(d,"…")` is not an import — see looksLikeSpecifier.
+      if (!looksLikeSpecifier(specifier)) return full;
+
       const rewrite = (url) => `${keyword}${gap}${quote}${url}${quote}`;
 
       if (/^(?:https?:|blob:|data:)/.test(specifier)) return full;
