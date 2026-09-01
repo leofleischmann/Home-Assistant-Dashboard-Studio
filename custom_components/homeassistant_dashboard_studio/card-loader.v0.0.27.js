@@ -1,5 +1,5 @@
 /**
- * Home Assistant Dashboard Studio – Lovelace-Card-Loader v0.0.26
+ * Home Assistant Dashboard Studio – Lovelace-Card-Loader v0.0.27
  *
  * GENERIERT von scripts/copy-dashboard.mjs – nicht von Hand bearbeiten.
  *
@@ -10,7 +10,7 @@
  * Absichtlich ohne private Class-Fields / replaceChildren: Android Companion
  * WebViews sind oft aelter als iOS und verweigern sonst den ganzen Loader.
  */
-const IMPL_URL = '/homeassistant_dashboard_studio/dashboard.v0.0.26.js';
+const IMPL_URL = '/homeassistant_dashboard_studio/dashboard.v0.0.27.js';
 const IMPL_TAG = 'homeassistant-dashboard-studio-card-impl';
 const CARD_TAG = 'dashboard-studio-card';
 
@@ -106,7 +106,7 @@ class DashboardStudioCard extends HTMLElement {
 
 if (!customElements.get(CARD_TAG)) {
   customElements.define(CARD_TAG, DashboardStudioCard);
-  console.debug('[Debug card-loader]: registered', CARD_TAG, 'v0.0.26');
+  console.debug('[Debug card-loader]: registered', CARD_TAG, 'v0.0.27');
 }
 
 window.customCards = window.customCards || [];

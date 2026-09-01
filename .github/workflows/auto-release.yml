@@ -57,13 +57,33 @@ jobs:
           npm run check:default
           npm run build
           v=$(jq -r .version custom_components/homeassistant_dashboard_studio/manifest.json)
-          test -f "custom_components/homeassistant_dashboard_studio/dashboard.v${v}.js"
-          test -f "custom_components/homeassistant_dashboard_studio/studio-editor.v${v}.js"
-          for f in "dashboard.v${v}.js" "studio-editor.v${v}.js"; do
-            if ! git diff --quiet -- "custom_components/homeassistant_dashboard_studio/$f"; then
-              echo "::error::custom_components/.../$f on main does not match a fresh build — refusing to release."
+          dir=custom_components/homeassistant_dashboard_studio
+          # The versioned bundles must be COMMITTED (tracked), not just present
+          # in the working tree: an untracked fresh build used to slip past
+          # `git diff` and release a commit that still carried stale bundles
+          # (v0.0.26 shipped with v0.0.25 filenames because the release was
+          # created between the manifest bump and the bundle-build commit).
+          for f in "dashboard.v${v}.js" "studio-editor.v${v}.js" "card-loader.v${v}.js"; do
+            if ! git ls-files --error-unmatch "$dir/$f" >/dev/null 2>&1; then
+              echo "::error::$dir/$f is not committed — build the bundles and commit them before pushing a version bump."
               exit 1
             fi
+            if ! git diff --quiet -- "$dir/$f"; then
+              echo "::error::$dir/$f does not match a fresh build — refusing to release."
+              exit 1
+            fi
+          done
+          # No versioned bundle stamped with any OTHER version may remain.
+          shopt -s nullglob
+          for f in "$dir"/dashboard.v*.js "$dir"/studio-editor.v*.js "$dir"/card-loader.v*.js; do
+            base=$(basename "$f")
+            case "$base" in
+              "dashboard.v${v}.js"|"studio-editor.v${v}.js"|"card-loader.v${v}.js") ;;
+              *)
+                echo "::error::Stale versioned bundle present: $base"
+                exit 1
+                ;;
+            esac
           done
 
       - name: Publish release
