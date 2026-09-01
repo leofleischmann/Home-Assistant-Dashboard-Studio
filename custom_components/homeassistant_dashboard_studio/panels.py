@@ -39,10 +39,12 @@ async def async_ensure_static_assets(hass: HomeAssistant) -> str:
     if not domain_data.get("static_registered"):
         panel_dir = Path(__file__).parent
         # Bundle filenames are version-stamped (dashboard.v{version}.js), so a version
-        # bump always busts the cache — safe to let the browser cache the ~640 KB
-        # module instead of re-downloading it on every panel load.
+        # bump always busts the cache — but do NOT cache: HA applies the cache headers
+        # to 404 responses too, and a client that 404s during an update window would
+        # keep the poisoned response for 31 days ("Custom element doesn't exist" that
+        # survives every server-side fix). Versioned URLs + no cache is the safe combo.
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(static_url, str(panel_dir), cache_headers=True)]
+            [StaticPathConfig(static_url, str(panel_dir), cache_headers=False)]
         )
         domain_data["static_registered"] = True
         domain_data["module_url"] = f"{static_url}/dashboard.v{integration.version}.js"
@@ -51,7 +53,7 @@ async def async_ensure_static_assets(hass: HomeAssistant) -> str:
         # Downloaded npm packages, served from HA so dashboards work offline.
         vendor_path = await async_ensure_vendor_dir(hass)
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(f"{static_url}/vendor", str(vendor_path), cache_headers=True)]
+            [StaticPathConfig(f"{static_url}/vendor", str(vendor_path), cache_headers=False)]
         )
         domain_data["vendor_registered"] = True
 
