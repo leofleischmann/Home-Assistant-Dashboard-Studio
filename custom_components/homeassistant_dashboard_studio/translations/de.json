@@ -30,7 +30,7 @@
       },
       "reset": {
         "title": "Integration zurücksetzen (Werkseinstellung)",
-        "description": "Setzt **alles** zurück, als wäre die Integration frisch installiert:\n\n- Alle gespeicherten Dashboards und Code (global, für alle Nutzer)\n- Zusätzliche Sidebar-Einträge\n- Browser-Daten der Integration (z. B. `usePersistentState`)\n\nEs bleibt **ein** Standard-Dashboard mit dem mitgelieferten Beispiel. Die Integration selbst bleibt eingerichtet.\n\n**Hinweis:** Nicht gespeicherte Editor-Änderungen gehen verloren. Offene Dashboard-Tabs laden danach automatisch neu.",
+        "description": "Setzt **alles** zurück, als wäre die Integration frisch installiert:\n\n- Alle gespeicherten Dashboards und Code samt Versionsverlauf (global, für alle Nutzer)\n- Zusätzliche Sidebar-Einträge\n- Browser-Daten der Integration (z. B. `usePersistentState`)\n\nEs bleibt **ein** Standard-Dashboard mit dem mitgelieferten Beispiel. Die Integration selbst bleibt eingerichtet.\n\n**Hinweis:** Nicht gespeicherte Editor-Änderungen gehen verloren. Offene Dashboard-Tabs laden danach automatisch neu.",
         "data": {
           "confirm_reset": "Ja, alles löschen und Werkseinstellung wiederherstellen"
         }

@@ -10,7 +10,11 @@ vi.mock('../src/sdk/runtime', () => ({
   },
 }));
 
-import { compileProject, clearCompileCache } from '../src/studio/compile';
+import {
+  clearCompileCache,
+  compileProject,
+  compileSavedProject,
+} from '../src/studio/compile';
 
 type Files = Record<string, string>;
 const project = (files: Files, entry = 'index.tsx') => ({ files, entry });
@@ -105,5 +109,54 @@ describe('compileProject', () => {
     clearCompileCache();
     const v2 = { ...v1, 'b.ts': 'export const v = 2;' };
     expect(run(compileProject(project(v2)))).toBe(2);
+  });
+});
+
+describe('circular imports', () => {
+  const cycle = {
+    'index.tsx': "import { a } from './a'; export default () => a(3);",
+    'a.ts': "import { b } from './b'; export const a = (n: number) => (n ? b(n - 1) : 'end a');",
+    'b.ts': "import { a } from './a'; export const b = (n: number) => (n ? a(n - 1) : 'end b');",
+  };
+
+  it('compiles modules that import each other', () => {
+    expect(run(compileProject(project(cycle)))).toBe('end b');
+  });
+
+  it('picks up an edit inside the cycle', () => {
+    compileProject(project(cycle));
+    const edited = { ...cycle, 'b.ts': cycle['b.ts'].replace('end b', 'edited') };
+    expect(run(compileProject(project(edited), 'b.ts'))).toBe('edited');
+  });
+
+  it('recovers after a module in the cycle threw', () => {
+    const broken = { ...cycle, 'a.ts': `${cycle['a.ts']}\nthrow new Error('kaputt');` };
+    expect(() => compileProject(project(broken))).toThrow(/a\.ts: kaputt/);
+    expect(run(compileProject(project(cycle)))).toBe('end b');
+  });
+});
+
+describe('compileSavedProject (Lovelace cards)', () => {
+  const files = (text: string) => ({
+    'dashboard.tsx': "import { text } from './text'; export default () => text;",
+    'text.ts': `export const text = '${text}';`,
+  });
+  const saved = (text: string) => project(files(text), 'dashboard.tsx');
+
+  it('keeps projects apart that share file names', () => {
+    const a = compileSavedProject('a', saved('A'));
+    const b = compileSavedProject('b', saved('B'));
+    expect([run(a), run(b)]).toEqual(['A', 'B']);
+  });
+
+  it('reuses an unchanged project and rebuilds a changed one', () => {
+    const first = compileSavedProject('c', saved('1'));
+    expect(compileSavedProject('c', saved('1'))).toBe(first);
+    expect(run(compileSavedProject('c', saved('2')))).toBe('2');
+  });
+
+  it('does not leak into the editor', () => {
+    compileSavedProject('d', saved('card'));
+    expect(run(compileProject(saved('editor')))).toBe('editor');
   });
 });

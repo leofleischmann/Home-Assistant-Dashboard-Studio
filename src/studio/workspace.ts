@@ -1,4 +1,4 @@
-import type { Project } from './project';
+import { sameFiles, type Project } from './project';
 
 export const WORKSPACE_VERSION = 2 as const;
 export const DEFAULT_PROJECT_ID = 'default';
@@ -108,6 +108,37 @@ export function withActiveProject(
       },
     },
   };
+}
+
+/** Project id -> revision Home Assistant reported when it was loaded or saved. */
+export type Revisions = Record<string, string>;
+
+/** What is stored in Home Assistant, as far as this client knows. */
+export type SavedWorkspace = { workspace: Workspace; revisions: Revisions };
+
+function sameProject(a: DashboardProject | undefined, b: DashboardProject): boolean {
+  return a !== undefined && a.name === b.name && sameFiles(a, b);
+}
+
+/**
+ * The projects that have to be sent to turn `saved` into `next` (`null` =
+ * delete). Untouched projects stay out, so a client with an old copy of them
+ * cannot overwrite them. A project without a revision was never stored, e.g.
+ * the bundled dashboard of a fresh install.
+ */
+export function workspaceChanges(
+  saved: SavedWorkspace,
+  next: Workspace,
+): Record<string, DashboardProject | null> {
+  const changes: Record<string, DashboardProject | null> = {};
+  for (const [id, project] of Object.entries(next.projects)) {
+    const stored = id in saved.revisions ? saved.workspace.projects[id] : undefined;
+    if (!sameProject(stored, project)) changes[id] = project;
+  }
+  for (const id of Object.keys(saved.revisions)) {
+    if (id in saved.workspace.projects && !(id in next.projects)) changes[id] = null;
+  }
+  return changes;
 }
 
 export function createWorkspaceProject(

@@ -9,15 +9,30 @@ type HistoryRow = {
   last_updated?: string;
 };
 
-const DEFAULT_MAX_POINTS = 300;
+const DEFAULT_MAX_POINTS = 600;
 
+/**
+ * Thin out long histories without losing peaks: the lowest and the highest
+ * reading of every stretch stay, plus the first and last one overall.
+ */
 function downsample(points: HistoryPoint[], maxPoints: number): HistoryPoint[] {
   if (points.length <= maxPoints) return points;
-  const out: HistoryPoint[] = [];
-  const step = (points.length - 1) / (maxPoints - 1);
-  for (let i = 0; i < maxPoints; i += 1) {
-    out.push(points[Math.round(i * step)]);
+  const inner = points.length - 2;
+  const stretches = Math.max(1, Math.floor((maxPoints - 2) / 2));
+  const out = [points[0]];
+  for (let i = 0; i < stretches; i += 1) {
+    const from = 1 + Math.floor((i * inner) / stretches);
+    const to = 1 + Math.floor(((i + 1) * inner) / stretches);
+    let low = from;
+    let high = from;
+    for (let j = from + 1; j < to; j += 1) {
+      if (points[j].v < points[low].v) low = j;
+      if (points[j].v > points[high].v) high = j;
+    }
+    out.push(points[Math.min(low, high)]);
+    if (low !== high) out.push(points[Math.max(low, high)]);
   }
+  out.push(points[points.length - 1]);
   return out;
 }
 
@@ -74,18 +89,33 @@ export async function fetchEntityHistory(
   return parseRestHistory(data, maxPoints);
 }
 
-/** Sum positive deltas between history points (energy/consumption sensors). */
+/**
+ * What a meter counted between two readings, by the rule of HA's statistics:
+ * a drop of more than 10 % is a reset to zero, a smaller one is just noise
+ * that the next readings make up for.
+ */
+export function meterGrowth(previous: number, value: number): number {
+  const reset = previous > 0 && value < 0.9 * previous;
+  return reset ? Math.max(0, value) : value - previous;
+}
+
+/** What a meter counted over all points (energy/consumption sensors). */
 export function aggregateHistoryDelta(points: HistoryPoint[]): number {
-  if (points.length < 2) return 0;
   let total = 0;
   for (let i = 1; i < points.length; i += 1) {
-    const delta = points[i].v - points[i - 1].v;
-    if (delta > 0) total += delta;
+    total += meterGrowth(points[i - 1].v, points[i].v);
   }
   return total;
 }
 
-/** Daily consumption sums keyed by YYYY-MM-DD (positive deltas only). */
+/** Local calendar day, YYYY-MM-DD. */
+function localDay(ms: number): string {
+  const date = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Daily consumption sums keyed by local day, YYYY-MM-DD. */
 export function aggregateHistoryByDay(
   points: HistoryPoint[],
 ): Record<string, number> {
@@ -93,9 +123,10 @@ export function aggregateHistoryByDay(
 
   const out: Record<string, number> = {};
   for (let i = 1; i < points.length; i += 1) {
-    const delta = points[i].v - points[i - 1].v;
-    if (delta <= 0) continue;
-    const day = new Date(points[i].t).toISOString().slice(0, 10);
+    const delta = meterGrowth(points[i - 1].v, points[i].v);
+    if (delta === 0) continue;
+    // Consumed before the reading: one at midnight still belongs to the old day.
+    const day = localDay(points[i].t - 1);
     out[day] = (out[day] ?? 0) + delta;
   }
   return out;

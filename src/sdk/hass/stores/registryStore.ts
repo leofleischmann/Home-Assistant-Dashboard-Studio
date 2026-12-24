@@ -5,6 +5,7 @@ export type EntityRegistryEntry = {
   entity_id: string;
   name: string | null;
   icon: string | null;
+  /** The entity's own area, else the one of its device — as HA shows it. */
   area_id: string | null;
   labels: string[];
   hidden: boolean;
@@ -26,9 +27,15 @@ type EntityRegistryRow = {
   name: string | null;
   icon: string | null;
   area_id: string | null;
+  device_id?: string | null;
   labels?: string[];
   hidden_by?: string | null;
   disabled_by?: string | null;
+};
+
+type DeviceRegistryRow = {
+  id: string;
+  area_id: string | null;
 };
 
 type AreaRegistryRow = {
@@ -104,6 +111,9 @@ class RegistryStore {
       connection.sendMessagePromise<EntityRegistryRow[]>({
         type: 'config/entity_registry/list',
       }),
+      connection.sendMessagePromise<DeviceRegistryRow[]>({
+        type: 'config/device_registry/list',
+      }),
       connection.sendMessagePromise<AreaRegistryRow[]>({
         type: 'config/area_registry/list',
       }),
@@ -111,14 +121,15 @@ class RegistryStore {
         type: 'config/label_registry/list',
       }),
     ])
-      .then(([entityRows, areaRows, labelRows]) => {
+      .then(([entityRows, deviceRows, areaRows, labelRows]) => {
+        const deviceAreas = new Map(deviceRows.map((row) => [row.id, row.area_id]));
         this.entities.clear();
         for (const row of entityRows) {
           this.entities.set(row.entity_id, {
             entity_id: row.entity_id,
             name: row.name,
             icon: row.icon,
-            area_id: row.area_id,
+            area_id: row.area_id ?? deviceAreas.get(row.device_id ?? '') ?? null,
             labels: row.labels ?? [],
             hidden: row.hidden_by != null,
             disabled: row.disabled_by != null,

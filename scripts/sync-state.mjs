@@ -11,6 +11,45 @@ export function workspaceHash(workspace) {
   return createHash('sha256').update(payload).digest('hex').slice(0, 16);
 }
 
+/** Stable hash per project — independent of file order, unlike workspaceHash. */
+export function projectHashes(workspace) {
+  return Object.fromEntries(
+    Object.entries(workspace?.projects ?? {}).map(([id, { name, entry, files }]) => {
+      const sorted = Object.keys(files).sort().map((path) => [path, files[path]]);
+      const payload = JSON.stringify([name, entry, sorted]);
+      return [id, createHash('sha256').update(payload).digest('hex').slice(0, 16)];
+    }),
+  );
+}
+
+/**
+ * Compare local and remote against the last sync and decide what a push does:
+ *
+ * - `changed`    edited locally, to upload
+ * - `conflicts`  the part of `changed` that also changed in HA since then
+ * - `outdated`   only changed in HA — uploading the old local copy would undo it
+ * - `deleted`    synced before, removed locally since
+ * - `remoteOnly` never synced, so nobody deleted it here — stays in HA
+ */
+export function planPush(local, remote, meta) {
+  const localHashes = projectHashes(local);
+  const remoteHashes = projectHashes(remote);
+  // Sync states written before per-project hashes only cover the whole workspace.
+  const unchangedSince = remote && meta?.workspaceHash === workspaceHash(remote);
+  const base = meta?.projectHashes ?? (unchangedSince ? remoteHashes : {});
+
+  const differing = Object.keys(localHashes).filter((id) => localHashes[id] !== remoteHashes[id]);
+  const changed = differing.filter((id) => localHashes[id] !== base[id]);
+  const missing = Object.keys(remoteHashes).filter((id) => !(id in localHashes));
+  return {
+    changed,
+    conflicts: changed.filter((id) => remoteHashes[id] !== base[id]),
+    outdated: differing.filter((id) => localHashes[id] === base[id]),
+    deleted: missing.filter((id) => id in base),
+    remoteOnly: missing.filter((id) => !(id in base)),
+  };
+}
+
 export function readSyncState() {
   if (!existsSync(SYNC_META_FILE)) return null;
   try {
@@ -28,6 +67,7 @@ export function writeSyncState({ workspace, direction }) {
         workspaceHash: workspaceHash(workspace),
         activeId: workspace.activeId,
         projectIds: Object.keys(workspace.projects).sort(),
+        projectHashes: projectHashes(workspace),
         syncedAt: new Date().toISOString(),
         direction,
       },

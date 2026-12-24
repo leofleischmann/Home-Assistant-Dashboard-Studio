@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from 'react';
 import { useDarkMode, useEntity } from '../../hass/hooks';
 import { useTheme } from '../../hass/theme';
 import type { HassEntity } from '../../hass/types';
-import { entityDisplayName, num, power, stateNumber } from '../../format';
+import { entityDisplayName, num, power, stateNumber, toWatts } from '../../format';
 import './ValueOrb3D.css';
 
 export type OrbCurve = 'linear' | 'sqrt';
@@ -44,11 +44,11 @@ export function intensityLevelLabel(intensity: number): string {
 export function suggestOrbRange(entity?: HassEntity): { min: number; max: number } {
   if (!entity) return { min: 0, max: 100 };
 
-  const unit = String(entity.attributes.unit_of_measurement ?? '').toLowerCase();
+  const unit = entity.attributes.unit_of_measurement;
   const dc = entity.attributes.device_class as string | undefined;
 
-  if (dc === 'power' || unit === 'w' || unit === 'kw') {
-    return { min: 0, max: 4500 };
+  if (dc === 'power' || unit === 'W' || unit === 'kW') {
+    return { min: 0, max: 4500 / (toWatts(1, unit) ?? 1) };
   }
   if (unit === '%') {
     return { min: 0, max: 100 };
@@ -82,9 +82,9 @@ export type ValueOrb3DColors = {
 
 export type ValueOrb3DProps = {
   entityId: string;
-  /** Lower bound of the value range mapped to the orb (default 0). */
+  /** Lower bound of the value range mapped to the orb, in the sensor's unit (default 0). */
   min?: number;
-  /** Upper bound of the value range mapped to the orb (default 100). */
+  /** Upper bound of the value range mapped to the orb, in the sensor's unit (default 100). */
   max?: number;
   /** `sqrt` eases mid-range; `linear` is a straight mapping. */
   curve?: OrbCurve;
@@ -107,8 +107,8 @@ function formatReading(entity: HassEntity | undefined): string {
   if (!entity) return '—';
   const v = Number.parseFloat(entity.state);
   if (Number.isNaN(v)) return entity.state;
-  if (entity.attributes.device_class === 'power') return power(v);
-  const unit = entity.attributes.unit_of_measurement as string | undefined;
+  const unit = entity.attributes.unit_of_measurement;
+  if (entity.attributes.device_class === 'power') return power(v, unit);
   return unit ? `${num(v, 1)} ${unit}` : num(v, 1);
 }
 

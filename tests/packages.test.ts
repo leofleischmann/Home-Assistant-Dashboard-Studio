@@ -6,6 +6,7 @@ import {
   PACKAGES_FILE,
   PackageManifestError,
   cdnUrl,
+  importBase,
   parsePackages,
   rewriteImports,
   shimSource,
@@ -38,6 +39,12 @@ describe('packages.json manifest', () => {
     expect(() => parsePackages('{')).toThrow(new RegExp(PACKAGES_FILE));
     expect(() => parsePackages('[]')).toThrow(/muss ein Objekt sein/);
     expect(() => parsePackages('{"../evil":"1.0.0"}')).toThrow(/Ungültiger Paketname/);
+  });
+
+  it('refuses to replace modules the panel supplies', () => {
+    expect(() => parsePackages('{"react":"19.0.0"}')).toThrow(/"react".*Panel/);
+    expect(() => parsePackages('{"@ha/ui":"1.0.0"}')).toThrow(/"@ha\/ui".*Panel/);
+    expect(parsePackages('{"react-countup":"6.5.3"}')).toHaveLength(1);
   });
 });
 
@@ -89,6 +96,16 @@ describe('import rewriting', () => {
     });
     expect(code).toContain('"https://esm.sh/a/b.mjs"');
     expect(code).toContain('"https://esm.sh/pkg@1.0.0/es2022/c.mjs"');
+  });
+
+  it('sends the CDN paths of a locally stored package to the CDN', () => {
+    // jszip@3.10.1 as served from Home Assistant still imports esm.sh polyfills.
+    const { code } = rewriteImports('import{Buffer}from"/node/buffer.mjs";', {
+      baseUrl: importBase('http://ha.local:8123/homeassistant_dashboard_studio/vendor/jszip@3.10.1.mjs'),
+      resolveBare: shim,
+    });
+    expect(code).toBe('import{Buffer}from"https://esm.sh/node/buffer.mjs";');
+    expect(importBase(baseUrl)).toBe(baseUrl);
   });
 
   it('leaves absolute urls untouched', () => {

@@ -5,11 +5,18 @@ import { useHassReady } from './sdk/hass/hooks';
 import { hassStore } from './sdk/hass/stores/hassStore';
 import type { AppHass } from './sdk/hass/types';
 import { ErrorBoundary } from './sdk/ui/ErrorBoundary';
-import { OVERLAY_ROOT_ID, PANEL_ROOT_ID, RenderRootContext } from './sdk/renderRoot';
+import {
+  OVERLAY_ROOT_ID,
+  PANEL_ROOT_ID,
+  RenderRootContext,
+  useRenderRoot,
+} from './sdk/renderRoot';
+import { projectUsesDefaultDashboardStyles } from './lib/projectUsesDefaultStyles';
+import { syncDefaultDashboardStyles } from './mount';
 import { sdkPanelCss } from './panel-styles';
-import { compileProject } from './studio/compile';
+import { compileSavedProject } from './studio/compile';
 import { preloadPackages } from './studio/externals';
-import { loadStudioState } from './studio/storage';
+import { LOAD_RETRY_MS, WorkspaceLoadError, loadStudioState } from './studio/storage';
 
 /**
  * Lovelace card that renders a workspace project.
@@ -38,33 +45,44 @@ export type DashboardCardConfig = {
 
 function CardApp({ projectId }: { projectId?: string }) {
   const ready = useHassReady();
+  const renderRoot = useRenderRoot();
   const [Dashboard, setDashboard] = useState<ComponentType | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
     void loadStudioState(projectId)
       .then(async (state) => {
         // Declared packages have to be registered before the sync compile.
         await preloadPackages(state.project);
         if (cancelled) return;
-        // No 'all' invalidation: the panel may render the same caches next door.
-        const Compiled = compileProject(state.project);
+        const Compiled = compileSavedProject(state.activeId, state.project);
+        syncDefaultDashboardStyles(
+          renderRoot as ShadowRoot,
+          projectUsesDefaultDashboardStyles(state.project),
+        );
         setDashboard(() => Compiled);
         setError(null);
         setVersion((v) => v + 1);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError((err as Error).message);
+        if (cancelled) return;
+        setError((err as Error).message);
+        if (err instanceof WorkspaceLoadError) {
+          retry = setTimeout(() => setAttempt((n) => n + 1), LOAD_RETRY_MS);
+        }
       });
 
     return () => {
       cancelled = true;
+      clearTimeout(retry);
     };
-  }, [ready, projectId]);
+  }, [ready, projectId, attempt, renderRoot]);
 
   if (error) {
     return (

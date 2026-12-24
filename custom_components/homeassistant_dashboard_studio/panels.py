@@ -151,14 +151,19 @@ async def async_sync_sidebar_panels(
     """Align sidebar panels with workspace projects (add, update titles, remove orphans)."""
     module_url = await async_ensure_static_assets(hass)
     projects = _projects_for_sync(workspace)
-    desired_paths = {panel_url_path(pid) for pid in projects}
+    titles: dict[str, str] = {}
 
     domain_data = hass.data.setdefault(DOMAIN, {})
-    previous: set[str] = set(domain_data.get("panel_paths", ()))
+    previous: dict[str, str] = domain_data.get("panel_titles", {})
 
     for project_id, project in projects.items():
         name = project.get("name") if isinstance(project.get("name"), str) else project_id
         title = (name or project_id).strip() or project_id
+        url_path = panel_url_path(project_id)
+        titles[url_path] = title
+        # Registering tells every connected client to reload its panel list.
+        if previous.get(url_path) == title and frontend.async_panel_exists(hass, url_path):
+            continue
         _register_project_panel(
             hass,
             project_id=str(project_id),
@@ -167,19 +172,19 @@ async def async_sync_sidebar_panels(
         )
 
     for url_path in previous:
-        if url_path not in desired_paths:
+        if url_path not in titles:
             _remove_panel_if_exists(hass, url_path)
 
-    domain_data["panel_paths"] = desired_paths
+    domain_data["panel_titles"] = titles
     _LOGGER.info(
         "[Debug dashboard_panels]: synced %d sidebar panel(s)",
-        len(desired_paths),
+        len(titles),
     )
 
 
 async def async_unregister_all_panels(hass: HomeAssistant) -> None:
     """Remove every panel owned by this integration."""
     domain_data = hass.data.get(DOMAIN, {})
-    for url_path in domain_data.get("panel_paths", ()):
+    for url_path in domain_data.get("panel_titles", ()):
         _remove_panel_if_exists(hass, url_path)
-    domain_data.pop("panel_paths", None)
+    domain_data.pop("panel_titles", None)

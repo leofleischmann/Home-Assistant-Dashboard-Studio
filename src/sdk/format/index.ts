@@ -5,6 +5,7 @@ export {
   temp,
   pct,
   power,
+  toWatts,
   energy,
   brightness,
   colorTemp,

@@ -14,7 +14,10 @@ def panel_url_path(project_id: str) -> str:
 # Global workspace storage (.storage/homeassistant_dashboard_studio).
 WS_TYPE_GET_WORKSPACE = f"{DOMAIN}/get_workspace"
 WS_TYPE_SAVE_WORKSPACE = f"{DOMAIN}/save_workspace"
+WS_TYPE_PATCH_WORKSPACE = f"{DOMAIN}/patch_workspace"
 WS_TYPE_SUBSCRIBE_WORKSPACE = f"{DOMAIN}/subscribe_workspace"
+WS_TYPE_LIST_VERSIONS = f"{DOMAIN}/list_versions"
+WS_TYPE_GET_VERSION = f"{DOMAIN}/get_version"
 
 # npm packages a dashboard declares in packages.json (vendor.py).
 WS_TYPE_VENDOR_PACKAGES = f"{DOMAIN}/vendor_packages"

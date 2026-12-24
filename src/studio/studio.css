@@ -515,6 +515,38 @@
 .rd-inserter__item.is-copied {
   background: color-mix(in srgb, var(--rd-ok, #2faa57) 12%, transparent);
 }
+.rd-history__title {
+  flex: 1;
+  align-self: center;
+  padding-left: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.rd-history__heading {
+  margin: 10px 8px 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #8a8fa3;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rd-history__item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.rd-history__item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.rd-history__error {
+  margin: 8px;
+  font-size: 0.78rem;
+  color: #ff8a80;
+}
 .rd-inserter__empty {
   padding: 14px;
   margin: 0;

@@ -19,11 +19,13 @@ import {
 } from './dashboard-local.mjs';
 import { generateEntityTypes } from './gen-entity-types.mjs';
 import { generateSdkReference } from './gen-sdk-reference.mjs';
-import { readSyncState, workspaceHash, writeSyncState } from './sync-state.mjs';
+import { planPush, readSyncState, workspaceHash, writeSyncState } from './sync-state.mjs';
 import { normalizeWorkspace } from './workspace.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WS_GET = 'homeassistant_dashboard_studio/get_workspace';
+const WS_PATCH = 'homeassistant_dashboard_studio/patch_workspace';
+// Whole-workspace save of integrations from before patch_workspace.
 const WS_SAVE = 'homeassistant_dashboard_studio/save_workspace';
 
 function loadEnv() {
@@ -60,7 +62,7 @@ async function confirm(question) {
   const rl = createInterface({ input: stdin, output: stdout });
   const answer = await rl.question(`${question} [j/N] `);
   rl.close();
-  return /^j|y|yes|ja$/i.test(answer.trim());
+  return /^(j|ja|y|yes)$/i.test(answer.trim());
 }
 
 function connect() {
@@ -226,6 +228,25 @@ async function pull(conn) {
   }
 }
 
+async function uploadChanges(conn, { workspace, remote, revisions, plan, removed }) {
+  const uploads = Object.fromEntries(plan.changed.map((id) => [id, workspace.projects[id]]));
+  if (revisions) {
+    const changes = { ...uploads, ...Object.fromEntries(removed.map((id) => [id, null])) };
+    // HA checks these again, in case somebody saves between our read and write.
+    const base = Object.keys(changes).map((id) => [id, revisions[id] ?? null]);
+    await conn.call({
+      type: WS_PATCH,
+      changes,
+      base_revisions: Object.fromEntries(base),
+      active_id: workspace.activeId,
+    });
+    return;
+  }
+  const projects = { ...remote?.projects, ...uploads };
+  for (const id of removed) delete projects[id];
+  await conn.call({ type: WS_SAVE, workspace: { ...workspace, projects } });
+}
+
 async function push(conn) {
   const workspace = readLocalWorkspace();
   if (!workspace || !Object.keys(workspace.projects).length) {
@@ -241,23 +262,39 @@ async function push(conn) {
 
   const res = await conn.call({ type: WS_GET });
   const remote = normalizeWorkspace(res?.workspace);
-  const remoteIds = new Set(Object.keys(remote?.projects ?? {}));
-  const removed = [...remoteIds].filter((id) => !(id in workspace.projects));
+  const plan = planPush(workspace, remote, readSyncState());
 
-  await conn.call({ type: WS_SAVE, workspace });
+  if (plan.conflicts.length > 0) {
+    console.warn(`\n⚠️  In HA seit dem letzten Sync geändert: ${plan.conflicts.join(', ')}`);
+    if (!(await confirm('Mit dem lokalen Stand überschreiben?'))) {
+      throw new Error('Push abgebrochen — Tipp: npm run sync:pull holt den Stand aus HA.');
+    }
+  }
+  let removed = plan.deleted;
+  if (removed.length > 0) {
+    console.warn(`\n⚠️  Lokal gelöscht, in HA noch vorhanden: ${removed.join(', ')}`);
+    if (!(await confirm('Auch in HA löschen?'))) removed = [];
+  }
+
+  await uploadChanges(conn, { workspace, remote, revisions: res?.revisions, plan, removed });
+  // Projects left in HA are not recorded, so the next push does not ask again.
   writeSyncState({ workspace, direction: 'push' });
 
-  const fileCount = Object.values(workspace.projects).reduce(
-    (n, p) => n + Object.keys(p.files).length,
-    0,
-  );
   const stamp = new Date().toLocaleTimeString();
   console.log(
-    `⬆️  [${stamp}] ${fileCount} Datei(en) in ${Object.keys(workspace.projects).length} Projekt(en) zu HA gepusht ` +
-      `(aktiv: ${workspace.activeId}). Studio neu laden zum Sehen.`,
+    plan.changed.length > 0
+      ? `⬆️  [${stamp}] Zu HA gepusht: ${plan.changed.join(', ')} ` +
+          `(aktiv: ${workspace.activeId}). Studio neu laden zum Sehen.`
+      : `✓ [${stamp}] Keine lokalen Änderungen zu pushen.`,
   );
+  if (plan.outdated.length > 0) {
+    console.log(`   ℹ️  In HA neuer, nicht überschrieben: ${plan.outdated.join(', ')} (npm run sync:pull holt es).`);
+  }
   if (removed.length > 0) {
     console.log(`   🗑  ${removed.length} entfernte Projekt(e) in HA gelöscht: ${removed.join(', ')}`);
+  }
+  if (plan.remoteOnly.length > 0) {
+    console.log(`   ℹ️  Nur in HA, bleibt dort: ${plan.remoteOnly.join(', ')} (npm run sync:pull holt es).`);
   }
 }
 
@@ -267,14 +304,14 @@ async function watch(conn) {
   console.log('👀 Beobachte dashboard/ … speichere eine Datei, um zu pushen (Strg+C beendet).');
 
   let timer = null;
+  let queue = Promise.resolve();
   const schedulePush = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(async () => {
-      try {
-        await push(conn);
-      } catch (err) {
-        console.error('Push fehlgeschlagen:', err.message);
-      }
+    timer = setTimeout(() => {
+      // One at a time — a push may be waiting for an answer in the terminal.
+      queue = queue
+        .then(() => push(conn))
+        .catch((err) => console.error('Push fehlgeschlagen:', err.message));
     }, 400);
   };
 

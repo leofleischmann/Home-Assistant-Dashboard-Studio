@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, SIGNAL_WORKSPACE_UPDATED
@@ -30,6 +30,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     workspace = await store.async_get_workspace()
     await async_sync_sidebar_panels(hass, workspace)
 
+    # Without @callback HA would run this in a thread, where tasks are off limits.
+    @callback
     def _on_workspace_updated(workspace: dict | None) -> None:
         hass.async_create_task(async_sync_sidebar_panels(hass, workspace))
 

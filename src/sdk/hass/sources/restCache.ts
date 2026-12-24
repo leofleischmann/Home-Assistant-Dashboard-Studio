@@ -138,7 +138,12 @@ function createSharedRestCache<T>(
     return bucket ? !bucket.loaded : false;
   }
 
-  return { subscribe, getSnapshot, isPending };
+  /** Unlike `!isPending`, false before the first subscriber triggered a fetch. */
+  function isLoaded(entityIds: readonly string[], param: number): boolean {
+    return buckets.get(bucketKey(normalizeIds(entityIds), param))?.loaded ?? false;
+  }
+
+  return { subscribe, getSnapshot, isPending, isLoaded };
 }
 
 export { createSharedRestCache, normalizeIds };

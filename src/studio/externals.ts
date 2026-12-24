@@ -14,6 +14,7 @@ import {
   PACKAGES_FILE,
   SHIMMABLE,
   cdnUrl,
+  importBase,
   parsePackages,
   rewriteImports,
   shimSource,
@@ -95,7 +96,7 @@ async function fetchBundle(
       throw new Error(`${spec.name}@${spec.version}: HTTP ${response.status} von ${current}`);
     }
     const code = await response.text();
-    const baseUrl = response.url || current;
+    const baseUrl = importBase(response.url || current);
     const next = stubTarget(code);
     if (!next) return { code, baseUrl };
     current = new URL(next, baseUrl).href;

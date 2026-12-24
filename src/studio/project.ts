@@ -4,6 +4,16 @@ export interface Project {
   entry: string;
 }
 
+/** Same entry point and same file contents, in whatever order. */
+export function sameFiles(a: Project, b: Project): boolean {
+  const paths = Object.keys(b.files);
+  return (
+    a.entry === b.entry &&
+    Object.keys(a.files).length === paths.length &&
+    paths.every((path) => a.files[path] === b.files[path])
+  );
+}
+
 // ── Virtual path helpers (posix-style, no leading slash) ─────────────────────
 // Defined once in moduleResolve (shared with the Node-side compile check).
 export { dirname, joinPath } from './moduleResolve';

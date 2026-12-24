@@ -2,10 +2,13 @@ import type { HistoryPoint } from './history';
 import { fetchEntityHistory } from './history';
 import { createSharedRestCache } from './restCache';
 import type { EntityStatistics } from './statistics';
-import { fetchEntityStatistics } from './statistics';
+import { fetchCounterTotals, fetchEntityStatistics } from './statistics';
 
 const historyCache = createSharedRestCache(fetchEntityHistory, {});
 const statisticsCache = createSharedRestCache(fetchEntityStatistics, {});
+
+/** Hourly totals of counters; `param` is the start timestamp (ms). */
+export const counterTotalsCache = createSharedRestCache(fetchCounterTotals, {});
 
 export function subscribeEntityHistory(
   entityIds: readonly string[],

@@ -1,7 +1,10 @@
+import { kwhPerUnit } from '../../format/units';
 import type { HistoryPoint } from './history';
-import { aggregateHistoryByDay, aggregateHistoryDelta } from './history';
+import { aggregateHistoryByDay, aggregateHistoryDelta, meterGrowth } from './history';
 
 export type EnergyPeriod = 'today' | 'week' | 'month';
+
+const HOUR_MS = 3_600_000;
 
 /** Start timestamp (ms) for an energy aggregation period. */
 export function energyPeriodStartMs(
@@ -15,7 +18,8 @@ export function energyPeriodStartMs(
       return start.getTime();
     }
     case 'week':
-      return now.getTime() - 7 * 24 * 3_600_000;
+      // Full hours, as HA's statistics have no finer start.
+      return Math.round(now.getTime() / HOUR_MS - 7 * 24) * HOUR_MS;
     case 'month': {
       const start = new Date(now);
       start.setDate(1);
@@ -33,31 +37,59 @@ export function energyPeriodHours(
   switch (period) {
     case 'today': {
       const startMs = energyPeriodStartMs('today', now);
-      const elapsed = Math.max(1, (now.getTime() - startMs) / 3_600_000);
+      const elapsed = Math.max(1, (now.getTime() - startMs) / HOUR_MS);
       return Math.ceil(elapsed) + 1;
     }
     case 'week':
       return 24 * 7 + 2;
     case 'month': {
       const startMs = energyPeriodStartMs('month', now);
-      const elapsed = Math.max(1, (now.getTime() - startMs) / 3_600_000);
+      const elapsed = Math.max(1, (now.getTime() - startMs) / HOUR_MS);
       return Math.ceil(elapsed) + 2;
     }
   }
 }
 
+/**
+ * Readings of a period, starting with the last one before it: what the meter
+ * showed then is what the first reading inside the period has to be compared to.
+ */
 export function filterHistorySince(
   points: HistoryPoint[],
   sinceMs: number,
 ): HistoryPoint[] {
-  if (points.length === 0) return points;
-  const filtered = points.filter((p) => p.t >= sinceMs);
-  if (filtered.length >= 2) return filtered;
-  const before = points.filter((p) => p.t < sinceMs);
-  const anchor = before[before.length - 1];
-  if (anchor && filtered.length === 1) return [anchor, filtered[0]];
-  if (anchor && filtered.length === 0) return [anchor];
-  return filtered;
+  let start = 0;
+  while (start + 1 < points.length && points[start + 1].t <= sinceMs) start += 1;
+  return points.slice(start);
+}
+
+/** Meter readings in kWh, whatever unit the sensor reports. */
+export function readingsInKwh(points: HistoryPoint[], unit: string | undefined): HistoryPoint[] {
+  const factor = kwhPerUnit(unit);
+  return factor === 1 ? points : points.map(({ t, v }) => ({ t, v: v * factor }));
+}
+
+/**
+ * Extend hourly totals with the recorder history of the hours since — HA only
+ * adds an hour to the statistics once it is over. Uses the growth, as the total
+ * and the reading of the meter differ after a reset.
+ */
+export function continueTotals(
+  totals: HistoryPoint[],
+  recent: HistoryPoint[],
+): HistoryPoint[] {
+  const last = totals[totals.length - 1];
+  const out = [...totals];
+  let total = last.v;
+  let previous: HistoryPoint | undefined;
+  for (const point of recent) {
+    if (point.t > last.t) {
+      if (previous) total += meterGrowth(previous.v, point.v);
+      out.push({ t: point.t, v: total });
+    }
+    previous = point;
+  }
+  return out;
 }
 
 /** kWh consumed in a period from cumulative energy sensor history. */

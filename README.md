@@ -70,10 +70,13 @@ Exact versions only — a range would let a package change under a dashboard.
 The integration downloads each package **once** and serves it from Home
 Assistant itself, so dashboards keep working without internet and no CDN sees
 what the household runs. Downloads are admin-only; until something is stored,
-the panel falls back to the CDN, so a viewer still gets the dashboard.
+the panel falls back to the CDN, so a viewer still gets the dashboard. Packages
+written for Node (e.g. `jszip`) are the exception: their polyfills still come from
+the CDN on every load.
 
 React packages work as well: their `react` import is bound to the panel's own
-React, because two React copies break every hook. A package that needs anything
+React, because two React copies break every hook. For the same reason `react`
+itself and `@ha/*` cannot be listed here — the panel supplies them. A package that needs anything
 else the panel cannot supply is refused with a message naming the dependency
 instead of failing somewhere deep in the browser.
 
@@ -110,6 +113,9 @@ references the loader).
 | **Modules** | `@ha`, `@ha/ui`, `@ha/layout`, `@ha/format`, `react` — plus anything in `packages.json` |
 | **Lovelace card** | `custom:dashboard-studio-card` renders a project inside a normal dashboard — see above |
 | **Mobile** | View-only, no editor |
+| **Who can edit** | Admins only — dashboard code runs with the permissions of whoever opens it. Everyone else can view. |
+| **Saving** | Only the dashboards you changed are written. If someone else saved the same one meanwhile, you are asked before replacing it. |
+| **🕘 History** | The last 20 replaced versions per dashboard, plus deleted ones — open one in the editor, or restore it |
 
 ### SDK (short)
 
@@ -135,6 +141,8 @@ npm run sync:pull                  # HA → ./dashboard/
 npm run dev                        # preview + entity snippets
 ```
 
+`npm run sync:push` uploads only what changed, asks before replacing a dashboard that was
+edited in HA since the last sync, and never deletes one it did not sync before.
 `npm run sync:watch` pushes on save. Windows: `studio.bat`. `./dashboard/` is gitignored (your workspace: one folder per dashboard, e.g. `./dashboard/home/`, plus `.studio.json`).
 
 ### SDK reference & AI tools
@@ -157,7 +165,8 @@ After `sync:pull`, entity types (`ha-entities.d.ts`, `ENTITIES.md`) and `SDK-REF
 npm run build   # → custom_components/.../dashboard.v*.js + card-loader.v*.js (also
                 #   regenerates the embedded default project + eject sources)
 npm run lint    # ESLint — no-console, no-debugger, react-hooks rules
-npm test        # Vitest — eject generator, freeze logic, CLI⇄studio + card-loader drift
+npm test        # Vitest — eject generator, freeze logic, saving, CLI⇄studio + card-loader drift
+npm run test:python   # integration — admin check, conflicts, history (no HA install needed)
 ```
 
 Add a new importable module (`@ha/…`) in [`src/sdk/modules.ts`](src/sdk/modules.ts) — the

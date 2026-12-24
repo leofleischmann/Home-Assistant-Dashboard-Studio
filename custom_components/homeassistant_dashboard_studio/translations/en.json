@@ -30,7 +30,7 @@
       },
       "reset": {
         "title": "Reset integration (factory defaults)",
-        "description": "Resets **everything** as if the integration were freshly installed:\n\n- All saved dashboards and code (global, all users)\n- Extra sidebar entries\n- Browser data for this integration (e.g. `usePersistentState`)\n\nYou keep **one** default dashboard with the bundled example. The integration itself stays configured.\n\n**Note:** Unsaved editor changes are lost. Open dashboard tabs reload automatically afterwards.",
+        "description": "Resets **everything** as if the integration were freshly installed:\n\n- All saved dashboards and code, including version history (global, all users)\n- Extra sidebar entries\n- Browser data for this integration (e.g. `usePersistentState`)\n\nYou keep **one** default dashboard with the bundled example. The integration itself stays configured.\n\n**Note:** Unsaved editor changes are lost. Open dashboard tabs reload automatically afterwards.",
         "data": {
           "confirm_reset": "Yes, delete everything and restore factory defaults"
         }

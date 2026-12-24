@@ -19,9 +19,10 @@ import { useRenderRoot } from './shadowRoot';
 import { clearCompileCache, compileProject } from './compile';
 import { preloadPackages } from './externals';
 import {
+  LOAD_RETRY_MS,
+  WorkspaceConflictError,
   isLocalDashboardMode,
   loadStudioState,
-  saveStudioState,
   saveWorkspace,
   subscribeWorkspaceReset,
   blankProject,
@@ -33,12 +34,15 @@ import {
   panelUrlPath,
   renameWorkspaceProject,
   withActiveProject,
+  type DashboardProject,
+  type SavedWorkspace,
   type Workspace,
 } from './workspace';
 import { navigateToProjectPanel } from './panelNav';
 import { panelStore } from './panelStore';
 import { Preview } from './Preview';
 import { StudioToolbar } from './StudioToolbar';
+import { useCanEdit } from './useCanEdit';
 import { useSplitDrag } from './useSplitDrag';
 
 const loadEditorModule = () => import('./studio-editor-module');
@@ -70,9 +74,14 @@ const isDevPreview = import.meta.env.DEV;
 export default function Studio() {
   const ready = useHassReady();
   const mobile = useIsMobile();
+  const canEdit = useCanEdit();
 
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [savedWorkspace, setSavedWorkspace] = useState<Workspace | null>(null);
+  // What HA holds, with the revisions a save has to build on. A ref, because
+  // queued saves need the result of the previous one, not of their render.
+  const savedRef = useRef<SavedWorkspace | null>(null);
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [boundProjectId, setBoundProjectId] = useState(
     () => panelStore.getProjectId() ?? 'default',
   );
@@ -80,9 +89,12 @@ export default function Studio() {
   const [savedProject, setSavedProject] = useState<Project>(DEFAULT_PROJECT);
   const [activePath, setActivePath] = useState<string>(DEFAULT_PROJECT.entry);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [localMode, setLocalMode] = useState(false);
   const [mode, setMode] = useState<Mode>('view');
   const [inserterOpen, setInserterOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [entityBrowserOpen, setEntityBrowserOpen] = useState(false);
   const storedPreviewDarkRef = useRef(readStoredPreviewDark());
   const [previewDark, setPreviewDark] = useState(
@@ -146,28 +158,38 @@ export default function Studio() {
   useEffect(() => {
     if (!ready || loaded) return;
     let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const panelId = panelStore.getProjectId() ?? undefined;
-    loadStudioState(panelId).then((state) => {
-      if (cancelled) return;
-      const fromLocal = isLocalDashboardMode();
-      setLocalMode(fromLocal);
-      setWorkspace(state.workspace);
-      setSavedWorkspace(state.workspace);
-      setBoundProjectId(state.activeId);
-      setProject(state.project);
-      setSavedProject(state.project);
-      setActivePath(
-        state.project.files[state.project.entry] !== undefined
-          ? state.project.entry
-          : Object.keys(state.project.files)[0],
-      );
-      setLoaded(true);
-      fullRebuildRef.current = true;
-    });
+    loadStudioState(panelId)
+      .then((state) => {
+        if (cancelled) return;
+        const fromLocal = isLocalDashboardMode();
+        setLocalMode(fromLocal);
+        setWorkspace(state.workspace);
+        savedRef.current = state;
+        setSavedWorkspace(state.workspace);
+        setBoundProjectId(state.activeId);
+        setProject(state.project);
+        setSavedProject(state.project);
+        setActivePath(
+          state.project.files[state.project.entry] !== undefined
+            ? state.project.entry
+            : Object.keys(state.project.files)[0],
+        );
+        setLoadError(null);
+        setLoaded(true);
+        fullRebuildRef.current = true;
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError((err as Error).message);
+        retry = setTimeout(() => setLoadAttempt((n) => n + 1), LOAD_RETRY_MS);
+      });
     return () => {
       cancelled = true;
+      clearTimeout(retry);
     };
-  }, [ready, loaded]);
+  }, [ready, loaded, loadAttempt]);
 
   useEffect(() => {
     if (!ready || !loaded || localMode) return;
@@ -191,6 +213,7 @@ export default function Studio() {
       fullRebuildRef.current = true;
       clearCompileCache();
       setWorkspace(state.workspace);
+      savedRef.current = state;
       setSavedWorkspace(state.workspace);
       setBoundProjectId(state.activeId);
       setProject(state.project);
@@ -240,8 +263,8 @@ export default function Studio() {
   }, [project, mode, loaded]);
 
   useEffect(() => {
-    if (mobile && mode === 'edit') setMode('view');
-  }, [mobile, mode]);
+    if ((mobile || !canEdit) && mode === 'edit') setMode('view');
+  }, [mobile, canEdit, mode]);
 
   const dirty =
     serialize(project) !== serialize(savedProject) ||
@@ -249,6 +272,33 @@ export default function Studio() {
 
   const projectName = workspace?.projects[boundProjectId]?.name ?? boundProjectId;
   const canDelete = workspace ? Object.keys(workspace.projects).length > 1 : false;
+
+  /** Save `next`; asks before replacing a version somebody else saved meanwhile. */
+  const persist = useCallback((next: Workspace): Promise<void> => {
+    const run = async () => {
+      const saved = savedRef.current;
+      if (!saved) throw new Error('Dashboards sind noch nicht geladen.');
+      let revisions;
+      try {
+        revisions = await saveWorkspace(saved, next);
+      } catch (err) {
+        if (!(err instanceof WorkspaceConflictError)) throw err;
+        const overwrite = window.confirm(
+          `${err.message}\n\nTrotzdem überschreiben? Die andere Version bleibt im Verlauf.`,
+        );
+        if (!overwrite) {
+          throw new Error(`${err.message}. Dein Stand ist noch im Editor.`);
+        }
+        revisions = await saveWorkspace(saved, next, { force: true });
+      }
+      savedRef.current = { workspace: next, revisions };
+      setSavedWorkspace(next);
+    };
+    // One after the other: a second Ctrl+S must build on the first one's result.
+    const result = saveQueueRef.current.then(run);
+    saveQueueRef.current = result.catch(() => {});
+    return result;
+  }, []);
 
   const createProject = useCallback(
     async (name: string) => {
@@ -263,18 +313,17 @@ export default function Studio() {
       );
       const nextWs: Workspace = { ...withNew, activeId: boundProjectId };
       try {
-        await saveWorkspace(nextWs);
+        await persist(nextWs);
         setWorkspace(nextWs);
-        setSavedWorkspace(nextWs);
         setError(null);
         if (!localMode) {
-          navigateToProjectPanel(newId);
+          await navigateToProjectPanel(newId);
         }
       } catch (err) {
         setError(`Erstellen fehlgeschlagen: ${(err as Error).message}`);
       }
     },
-    [workspace, boundProjectId, project, dirty, savedWorkspace, localMode],
+    [workspace, boundProjectId, project, dirty, savedWorkspace, localMode, persist],
   );
 
   const renameProject = useCallback(
@@ -285,15 +334,14 @@ export default function Studio() {
         : withActiveProject(workspace, boundProjectId, project);
       const nextWs = renameWorkspaceProject(base, boundProjectId, name);
       try {
-        await saveWorkspace(nextWs);
+        await persist(nextWs);
         setWorkspace(nextWs);
-        setSavedWorkspace(nextWs);
         setError(null);
       } catch (err) {
         setError(`Umbenennen fehlgeschlagen: ${(err as Error).message}`);
       }
     },
-    [workspace, boundProjectId, project, dirty, savedWorkspace],
+    [workspace, boundProjectId, project, dirty, savedWorkspace, persist],
   );
 
   const removeProject = useCallback(async () => {
@@ -304,9 +352,8 @@ export default function Studio() {
     const nextWs = deleteWorkspaceProject(base, boundProjectId);
     if (!nextWs) return;
     try {
-      await saveWorkspace(nextWs);
+      await persist(nextWs);
       setWorkspace(nextWs);
-      setSavedWorkspace(nextWs);
       setProject(DEFAULT_PROJECT);
       setSavedProject(DEFAULT_PROJECT);
       setMode('view');
@@ -316,21 +363,20 @@ export default function Studio() {
     } catch (err) {
       setError(`Löschen fehlgeschlagen: ${(err as Error).message}`);
     }
-  }, [workspace, boundProjectId, project, dirty, savedWorkspace]);
+  }, [workspace, boundProjectId, project, dirty, savedWorkspace, persist]);
 
   const save = useCallback(async () => {
     if (!workspace) return;
     try {
-      await saveStudioState(workspace, boundProjectId, project);
       const merged = withActiveProject(workspace, boundProjectId, project);
+      await persist(merged);
       setWorkspace(merged);
-      setSavedWorkspace(merged);
       setSavedProject(project);
       setError(null);
     } catch (err) {
       setError(`Speichern fehlgeschlagen: ${(err as Error).message}`);
     }
-  }, [workspace, boundProjectId, project]);
+  }, [workspace, boundProjectId, project, persist]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -361,6 +407,28 @@ export default function Studio() {
     [],
   );
 
+  /** Open an earlier version in the editor — nothing is stored until it is saved. */
+  const openVersion = useCallback(
+    (version: Project) => {
+      changeFiles(version.files, version.entry);
+      setProject((p) => ({ ...p, entry: version.entry }));
+    },
+    [changeFiles],
+  );
+
+  /** Bring back a deleted dashboard under its old id. */
+  const restoreDeleted = useCallback(
+    async (id: string, version: DashboardProject) => {
+      const saved = savedRef.current;
+      if (!saved) return;
+      const { workspace: base } = saved;
+      const nextWs = { ...base, projects: { ...base.projects, [id]: version } };
+      await persist(nextWs);
+      setWorkspace(nextWs);
+    },
+    [persist],
+  );
+
   const setEntry = useCallback((path: string) => {
     setProject((p) => ({ ...p, entry: path }));
   }, []);
@@ -383,6 +451,21 @@ export default function Studio() {
       e.stopPropagation();
     }
   }, []);
+
+  if (loadError && !loaded) {
+    return (
+      <div className="rd-center" role="alert">
+        <p>Dashboards konnten nicht geladen werden: {loadError}</p>
+        <button
+          type="button"
+          className="rd-studio__btn"
+          onClick={() => setLoadAttempt((n) => n + 1)}
+        >
+          Erneut versuchen
+        </button>
+      </div>
+    );
+  }
 
   if (!ready || !loaded || !workspace) {
     return (
@@ -464,7 +547,7 @@ export default function Studio() {
     );
   }
 
-  const editing = mode === 'edit';
+  const editing = mode === 'edit' && canEdit;
 
   return (
     <div
@@ -473,6 +556,7 @@ export default function Studio() {
     >
       <StudioToolbar
         mobile={mobile}
+        canEdit={canEdit}
         projectName={projectName}
         hasWorkspace={Boolean(workspace)}
         canDelete={canDelete}
@@ -481,6 +565,7 @@ export default function Studio() {
         localMode={localMode}
         error={error}
         inserterOpen={inserterOpen}
+        historyOpen={historyOpen}
         authorDebug={authorDebug}
         debugActive={debugActive}
         onCreate={(name) => void createProject(name)}
@@ -488,12 +573,13 @@ export default function Studio() {
         onDelete={() => void removeProject()}
         onSave={() => void save()}
         onToggleInserter={() => setInserterOpen((o) => !o)}
+        onToggleHistory={() => setHistoryOpen((o) => !o)}
         onToggleDebug={() => setAuthorDebug(!authorDebug)}
         onView={() => setMode('view')}
         onEdit={openEditMode}
       />
 
-      {mode === 'view' ? (
+      {!editing ? (
         <div className="rd-studio__preview rd-studio__preview--full">
           <Preview Dashboard={Dashboard} version={version} onRuntimeError={setError} />
           {error && (
@@ -518,6 +604,18 @@ export default function Studio() {
             splitRef={splitRef}
             inserterOpen={inserterOpen}
             onCloseInserter={() => setInserterOpen(false)}
+            history={
+              historyOpen
+                ? {
+                    projectId: boundProjectId,
+                    existingIds: Object.keys(workspace.projects),
+                    dirty,
+                    onOpenVersion: openVersion,
+                    onRestoreDeleted: restoreDeleted,
+                    onClose: () => setHistoryOpen(false),
+                  }
+                : null
+            }
             Dashboard={Dashboard}
             version={version}
             error={error}

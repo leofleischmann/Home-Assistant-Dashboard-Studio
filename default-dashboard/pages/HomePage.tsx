@@ -20,8 +20,10 @@ import {
   entityDisplayName,
   greeting,
   num,
+  power,
   relativeTime,
   stateLabel,
+  toWatts,
   weatherIcon,
 } from '@ha/format';
 import { db } from '@ha/debug';
@@ -54,8 +56,8 @@ function weatherToMode(condition: string | undefined): AtmoMode {
   return 'clear';
 }
 
-function pickPrimaryPower(power: HassEntity[]): HassEntity | undefined {
-  return power.find((e) => /verbrauch|consum|haus|grid|total/i.test(e.entity_id)) ?? power[0];
+function pickPrimaryPower(sensors: HassEntity[]): HassEntity | undefined {
+  return sensors.find((e) => /verbrauch|consum|haus|grid|total/i.test(e.entity_id)) ?? sensors[0];
 }
 
 function indoorTemp(entities: HassEntity[]): number | undefined {
@@ -248,9 +250,13 @@ export function HomePage({ onNavigate }: { onNavigate: (p: ExampleTab) => void }
     return undefined;
   }, [sun.isDay, sun.rising, sun.setting, now]);
 
-  const powerVal = primaryPower ? Number.parseFloat(primaryPower.state) : 0;
-  const energyMax = Math.max(2500, powerStats?.max ?? 0, powerVal * 1.3);
+  // Sensors report W, kW, … — compare and show everything in watts.
+  const powerUnit = primaryPower?.attributes.unit_of_measurement;
+  const powerVal = toWatts(primaryPower?.state, powerUnit) ?? 0;
+  const energyMax = Math.max(2500, toWatts(powerStats?.max, powerUnit) ?? 0, powerVal * 1.3);
   const energy01 = Number.isFinite(powerVal) ? Math.min(1, Math.max(0, powerVal / energyMax)) : 0.25;
+  // The orb wants its range in the unit of the sensor.
+  const orbMax = energyMax / (toWatts(1, powerUnit) ?? 1);
 
   const atmo = useMemo(
     () => ({
@@ -350,7 +356,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: ExampleTab) => void }
             <Vital icon="💡" tone="amber" label={`${ctx.lights.length} Lichter`} value={ctx.lightsOn} unit=" an" onClick={() => onNavigate('widgets')} />
             <Vital icon="🧍" tone="green" label={`${ctx.persons.length} Personen`} value={ctx.personsHome} unit=" daheim" />
             {primaryPower && (
-              <Vital icon="⚡" tone="blue" label="Verbrauch" value={num(primaryPower.state, 0)} unit=" W" onClick={() => onNavigate('charts')} />
+              <Vital icon="⚡" tone="blue" label="Verbrauch" value={num(powerVal, 0)} unit=" W" onClick={() => onNavigate('charts')} />
             )}
             {ctx.climate && (
               <Vital icon="🌡️" tone="red" label="Klima" value={num(ctx.climate.attributes.current_temperature as number)} unit="°" />
@@ -446,7 +452,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: ExampleTab) => void }
             icon="⚡"
             eyebrow="Verbrauch & Komfort"
             title="Energie & Klima"
-            aside={primaryPower ? `${num(primaryPower.state, 0)} W jetzt` : undefined}
+            aside={primaryPower ? `${power(powerVal)} jetzt` : undefined}
           />
           <div className="rd-home__grid">
             {primaryPower && (
@@ -460,7 +466,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: ExampleTab) => void }
                 <div className="rd-energy__kpis">
                   <div className="rd-energy__kpi is-primary">
                     <span className="rd-live-dot" />
-                    <strong>{num(primaryPower.state, 0)}<small>W</small></strong>
+                    <strong>{num(powerVal, 0)}<small>W</small></strong>
                     <span>jetzt</span>
                   </div>
                   {energyId && todayEnergy.kwh !== undefined && (
@@ -471,14 +477,14 @@ export function HomePage({ onNavigate }: { onNavigate: (p: ExampleTab) => void }
                   )}
                   {powerStats && (
                     <>
-                      <div className="rd-energy__kpi"><strong>{num(powerStats.mean, 0)}<small>W</small></strong><span>Ø 7 Tage</span></div>
-                      <div className="rd-energy__kpi"><strong>{num(powerStats.max, 0)}<small>W</small></strong><span>Spitze</span></div>
+                      <div className="rd-energy__kpi"><strong>{num(toWatts(powerStats.mean, powerUnit), 0)}<small>W</small></strong><span>Ø 7 Tage</span></div>
+                      <div className="rd-energy__kpi"><strong>{num(toWatts(powerStats.max, powerUnit), 0)}<small>W</small></strong><span>Spitze</span></div>
                     </>
                   )}
                 </div>
                 <div className="rd-energy__layout">
                   <div className="rd-energy__orb">
-                    <ValueOrb3D entityId={primaryPower.entity_id} min={0} max={Math.round(energyMax)} color="#3b82f6" />
+                    <ValueOrb3D entityId={primaryPower.entity_id} min={0} max={orbMax} color="#3b82f6" />
                   </div>
                   <div className="rd-energy__main">
                     <SparkChart
@@ -486,14 +492,14 @@ export function HomePage({ onNavigate }: { onNavigate: (p: ExampleTab) => void }
                       showLegend={false}
                       loading={historyLoading}
                       series={[{ label: 'Verbrauch', color: theme.primary, points: history[primaryPower.entity_id] ?? [] }]}
-                      axes={{ xLabel: 'Zeit', yLabel: 'W' }}
+                      axes={{ xLabel: 'Zeit', yLabel: powerUnit ?? 'W' }}
                     />
                     {ctx.power.length > 1 && (
                       <div className="rd-energy__more">
                         {ctx.power.slice(0, 3).map((p) => (
                           <div key={p.entity_id} className="rd-energy__chip">
                             <span>{entityDisplayName(p, p.entity_id)}</span>
-                            <strong>{num(p.state, 0)} W</strong>
+                            <strong>{power(p.state, p.attributes.unit_of_measurement)}</strong>
                           </div>
                         ))}
                       </div>

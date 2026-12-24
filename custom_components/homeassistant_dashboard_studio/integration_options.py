@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_DEBUG_LOGS, CONF_RESET_COUNT, DOMAIN
 from .panels import async_sync_sidebar_panels
+from .store import workspace_revisions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ def workspace_message(hass: HomeAssistant, workspace: dict[str, Any] | None) -> 
     """WebSocket payload for get/subscribe workspace events."""
     return {
         "workspace": workspace,
+        "revisions": workspace_revisions(workspace),
         "reset_count": factory_reset_count(hass),
         "debug_logs": integration_debug_logs(hass),
     }
@@ -59,6 +61,6 @@ async def async_reset_dashboard_workspace(hass: HomeAssistant) -> None:
     """Clear all persisted integration data — as after a fresh install."""
     store = hass.data[DOMAIN]["store"]
     await store.async_clear()
-    _remove_all_domain_storage_files(hass)
+    await hass.async_add_executor_job(_remove_all_domain_storage_files, hass)
     await async_sync_sidebar_panels(hass, None)
     _LOGGER.info("Dashboard Studio factory reset complete")

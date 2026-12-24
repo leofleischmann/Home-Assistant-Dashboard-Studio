@@ -1,5 +1,5 @@
 import { useEntity, useEntityActions } from '../../../hass/hooks';
-import { euro, num, stateNumber } from '../../../format';
+import { energy, euro, num, stateNumber, toWatts } from '../../../format';
 
 /** A power/energy card for a switchable device. */
 export function DeviceCard({
@@ -20,8 +20,8 @@ export function DeviceCard({
   const cost = useEntity(costId);
   const sw = useEntityActions(switchId);
 
-  const watts = stateNumber(power) ?? 0;
-  const barPct = Math.min(100, (watts / 150) * 100);
+  const watts = toWatts(stateNumber(power), power?.attributes.unit_of_measurement);
+  const barPct = Math.min(100, ((watts ?? 0) / 150) * 100);
 
   return (
     <div className="rd-card rd-device">
@@ -38,7 +38,7 @@ export function DeviceCard({
       </div>
 
       <div className="rd-device__power">
-        {num(power?.state)}
+        {num(watts)}
         <small> W</small>
       </div>
       <div className="rd-bar">
@@ -46,7 +46,7 @@ export function DeviceCard({
       </div>
 
       <div className="rd-device__foot">
-        <span>{num(kwh?.state)} kWh / Monat</span>
+        <span>{energy(kwh?.state, kwh?.attributes.unit_of_measurement)} / Monat</span>
         <span>{euro(cost?.state)}</span>
       </div>
     </div>

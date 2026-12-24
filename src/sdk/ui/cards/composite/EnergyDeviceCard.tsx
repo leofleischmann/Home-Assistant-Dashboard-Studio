@@ -4,7 +4,7 @@ import {
   useEntity,
   useEntityActions,
 } from '../../../hass/hooks';
-import { energy, pct, power, stateNumber } from '../../../format';
+import { energy, pct, power, stateNumber, toWatts } from '../../../format';
 import { SparkChart } from '../../charts';
 
 /** Extended device card: live power, today/week kWh, optional week chart. */
@@ -18,12 +18,13 @@ export function EnergyDeviceCard({
   showWeekChart = true,
 }: {
   name: string;
-  /** Cumulative kWh sensor (device_class energy). */
+  /** Cumulative energy sensor (device_class energy). */
   energyId: string;
-  /** Live power sensor in watts (optional). */
+  /** Live power sensor (optional). */
   powerId?: string;
   switchId?: string;
   batteryId?: string;
+  /** Power at which the bar is full, in watts. */
   maxPowerW?: number;
   showWeekChart?: boolean;
 }) {
@@ -35,7 +36,8 @@ export function EnergyDeviceCard({
   const today = useEnergy(energyId, { period: 'today' });
   const week = useEnergy(energyId, { period: 'week' });
 
-  const watts = powerId ? (stateNumber(powerEntity) ?? 0) : 0;
+  const powerUnit = powerEntity?.attributes.unit_of_measurement;
+  const watts = powerId ? (toWatts(stateNumber(powerEntity), powerUnit) ?? 0) : 0;
   const on = sw.isOn;
   const barPct = powerId ? Math.min(100, (watts / maxPowerW) * 100) : 0;
   const batteryPct = batteryId ? stateNumber(battery) : undefined;
@@ -72,7 +74,7 @@ export function EnergyDeviceCard({
       {powerId && (
         <>
           <div className="rd-device__power">
-            {power(powerEntity?.state)}
+            {power(powerEntity?.state, powerUnit)}
           </div>
           <div className="rd-bar">
             <div className="rd-bar__fill" style={{ width: `${barPct}%` }} />
@@ -113,7 +115,10 @@ export function EnergyDeviceCard({
       )}
 
       <div className="rd-device__foot">
-        <span>Zählerstand {energy(energyEntity?.state)}</span>
+        <span>
+          Zählerstand{' '}
+          {energy(energyEntity?.state, energyEntity?.attributes.unit_of_measurement)}
+        </span>
       </div>
     </div>
   );

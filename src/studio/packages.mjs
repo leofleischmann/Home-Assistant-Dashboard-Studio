@@ -28,6 +28,13 @@ export const SHIMMABLE = [
 ];
 
 const NAME_RE = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i;
+/**
+ * Supplied by the panel itself. The module registry is shared, so a package of
+ * the same name would replace it for every dashboard — and a second React
+ * breaks every hook.
+ */
+const isBuiltIn = (name) => name === 'react' || name.startsWith('@ha/');
+
 /** Exact versions only — a range would make the vendored copy ambiguous. */
 const VERSION_RE = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 
@@ -78,6 +85,11 @@ export function parsePackages(source) {
     if (!NAME_RE.test(name)) {
       throw new PackageManifestError(`Ungültiger Paketname "${name}".`);
     }
+    if (isBuiltIn(name)) {
+      throw new PackageManifestError(
+        `"${name}" stellt das Panel selbst bereit – bitte aus ${PACKAGES_FILE} entfernen.`,
+      );
+    }
     if (typeof version !== 'string' || !VERSION_RE.test(version)) {
       throw new PackageManifestError(
         `"${name}": "${String(version)}" – bitte eine exakte Version angeben ` +
@@ -93,6 +105,15 @@ export function parsePackages(source) {
 /** Public CDN URL for a package — also what the integration downloads. */
 export function cdnUrl({ name, version }) {
   return `${CDN}/${name}@${version}?bundle&target=${TARGET}&external=${EXTERNALS.join(',')}`;
+}
+
+/**
+ * What the imports inside a package file are relative to. A stored copy is
+ * served by Home Assistant but was written for the CDN: its `/node/buffer.mjs`
+ * exists only there.
+ */
+export function importBase(url) {
+  return url.startsWith(`${CDN}/`) ? url : `${CDN}/`;
 }
 
 /** Filesystem/URL-safe name for the vendored copy. */

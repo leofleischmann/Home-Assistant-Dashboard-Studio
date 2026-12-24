@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parsePackages } from '../src/studio/packages.mjs';
 
 // Drift guard: the SDK module surface is declared once in src/sdk/modules.ts.
 // Several other places mirror that list (the tsconfig path mappings and the
@@ -54,6 +55,12 @@ describe('sdk module manifest', () => {
   it('has no duplicate module names', () => {
     const names = manifest.map((m) => m.name);
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('cannot be replaced through packages.json', () => {
+    for (const { name } of manifest) {
+      expect(() => parsePackages(JSON.stringify({ [name]: '1.0.0' })), name).toThrow();
+    }
   });
 
   it('matches the compile-check REGISTRY set exactly', () => {

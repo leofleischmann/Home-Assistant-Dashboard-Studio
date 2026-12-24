@@ -30,6 +30,9 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Integration tests
+        run: python3 -m unittest discover -s tests/python
+
       - name: Verify committed bundle filenames match manifest version
         shell: bash
         run: |

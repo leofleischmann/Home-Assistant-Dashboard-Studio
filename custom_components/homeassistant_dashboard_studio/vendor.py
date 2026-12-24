@@ -7,8 +7,9 @@ dashboard. So the integration downloads each pinned package **once** and serves
 it from Home Assistant itself.
 
 esm.sh's `?bundle` gives one self-contained file per package, so this is a plain
-download-and-store — no dependency graph to walk. The only imports left in it
-are React, which the panel rewrites to its own instance (src/studio/externals.ts).
+download-and-store — no dependency graph to walk. The imports left in it are
+React, which the panel rewrites to its own instance, and for some packages Node
+polyfills, which it loads from the CDN (src/studio/externals.ts).
 """
 
 from __future__ import annotations

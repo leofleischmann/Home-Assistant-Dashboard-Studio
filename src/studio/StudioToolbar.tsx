@@ -8,6 +8,8 @@ function toggleHaSidebar(target: EventTarget): void {
 
 export interface StudioToolbarProps {
   mobile: boolean;
+  /** Only admins may change dashboards (the integration enforces it, too). */
+  canEdit: boolean;
   projectName: string;
   hasWorkspace: boolean;
   canDelete: boolean;
@@ -16,6 +18,7 @@ export interface StudioToolbarProps {
   localMode: boolean;
   error: string | null;
   inserterOpen: boolean;
+  historyOpen: boolean;
   authorDebug: boolean;
   debugActive: boolean;
   onCreate: (name: string) => void;
@@ -23,6 +26,7 @@ export interface StudioToolbarProps {
   onDelete: () => void;
   onSave: () => void;
   onToggleInserter: () => void;
+  onToggleHistory: () => void;
   onToggleDebug: () => void;
   onView: () => void;
   onEdit: () => void;
@@ -31,6 +35,7 @@ export interface StudioToolbarProps {
 /** The Studio top bar (project actions, save/inserter/debug, view ⇄ edit). */
 export function StudioToolbar({
   mobile,
+  canEdit,
   projectName,
   hasWorkspace,
   canDelete,
@@ -39,6 +44,7 @@ export function StudioToolbar({
   localMode,
   error,
   inserterOpen,
+  historyOpen,
   authorDebug,
   debugActive,
   onCreate,
@@ -46,6 +52,7 @@ export function StudioToolbar({
   onDelete,
   onSave,
   onToggleInserter,
+  onToggleHistory,
   onToggleDebug,
   onView,
   onEdit,
@@ -70,7 +77,7 @@ export function StudioToolbar({
 
       <span className="rd-studio__title">{projectName}</span>
 
-      {hasWorkspace && !mobile && (
+      {hasWorkspace && !mobile && canEdit && (
         <DashboardActions
           projectName={projectName}
           canDelete={canDelete}
@@ -105,6 +112,14 @@ export function StudioToolbar({
           </button>
           <button
             type="button"
+            className={`rd-studio__btn ${historyOpen ? 'is-active' : ''}`}
+            title="Frühere Versionen und gelöschte Dashboards"
+            onClick={onToggleHistory}
+          >
+            🕘 Verlauf
+          </button>
+          <button
+            type="button"
             className={`rd-studio__btn ${authorDebug ? 'is-active' : ''}`}
             title={
               debugActive
@@ -131,7 +146,8 @@ export function StudioToolbar({
           ◀ Ansicht
         </button>
       ) : (
-        !mobile && (
+        !mobile &&
+        canEdit && (
           <button
             className="rd-studio__edit"
             title="Dashboard bearbeiten"

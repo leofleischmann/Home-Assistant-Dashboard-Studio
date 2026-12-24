@@ -8,6 +8,7 @@ export class PackageManifestError extends Error {}
 
 export function parsePackages(source: string | undefined): PackageSpec[];
 export function cdnUrl(spec: PackageSpec): string;
+export function importBase(url: string): string;
 export function vendorFileName(spec: PackageSpec): string;
 export function stubTarget(code: string): string | null;
 export function rewriteImports(

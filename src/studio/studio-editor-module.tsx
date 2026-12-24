@@ -4,6 +4,7 @@ import { availableModules } from '../sdk/runtime';
 import { Editor } from './Editor';
 import { EntityInserter } from './EntityInserter';
 import { FilePanel } from './FilePanel';
+import { HistoryPanel, type HistoryPanelProps } from './HistoryPanel';
 import { Preview } from './Preview';
 import {
   computeEjectChanges,
@@ -21,6 +22,8 @@ export type StudioEditorLayoutProps = {
   splitRef: RefObject<HTMLDivElement>;
   inserterOpen: boolean;
   onCloseInserter: () => void;
+  /** `null` while the history panel is closed. */
+  history: HistoryPanelProps | null;
   Dashboard: ComponentType | null;
   version: number;
   error: string | null;
@@ -42,6 +45,7 @@ export default function StudioEditorLayout({
   splitRef,
   inserterOpen,
   onCloseInserter,
+  history,
   Dashboard,
   version,
   error,
@@ -160,6 +164,8 @@ export default function StudioEditorLayout({
           onClose={onCloseInserter}
         />
       )}
+
+      {history && <HistoryPanel {...history} />}
     </div>
   );
 }

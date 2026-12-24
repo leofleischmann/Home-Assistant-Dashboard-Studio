@@ -520,7 +520,7 @@ export function HooksPage() {
             ) : (
               <>
                 <strong>{energy(todayEnergy.kwh)}</strong>
-                <small>{todayEnergy.points.length} Recorder-Punkte</small>
+                <small>{todayEnergy.points.length} Messpunkte</small>
               </>
             )}
           </HookDemoCard>
@@ -543,7 +543,9 @@ export function HooksPage() {
           </HookDemoCard>
 
           <HookDemoCard module="@ha" name="useEntityStatistics(ids, { days: 7 })" hint={statsId}>
-            {statsId && stats[statsId] ? (
+            {statsId && stats[statsId]?.sum !== undefined ? (
+              <strong>+ {num(stats[statsId].sum)}</strong>
+            ) : statsId && stats[statsId] ? (
               <>
                 <strong>Ø {num(stats[statsId].mean)}</strong>
                 <small>min {num(stats[statsId].min)} · max {num(stats[statsId].max)}</small>
