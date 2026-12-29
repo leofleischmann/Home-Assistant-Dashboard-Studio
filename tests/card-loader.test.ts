@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { cardLoaderName, panelBundleNames, readPanelVersion } from '../scripts/bundle-names.mjs';
 import { cardLoaderSource } from '../scripts/card-loader-source.mjs';
@@ -56,6 +57,48 @@ describe('lovelace card loader', () => {
     expect(python).toContain('card-loader.v{integration.version}.js');
     expect(python).toContain('add_extra_js_url');
     expect(python).toContain('remove_extra_js_url');
+  });
+
+  describe('height', () => {
+    /** The card element with just enough DOM to look at its inline styles. */
+    function card(config: Record<string, unknown>, layout?: string): Record<string, string> {
+      let Card: new () => { layout?: string; style: Record<string, string>; setConfig(c: unknown): void };
+      class Element {
+        style: Record<string, string> = {};
+      }
+      runInNewContext(LOADER.replace('import(IMPL_URL)', 'new Promise(() => {})'), {
+        HTMLElement: Element,
+        customElements: { get: () => undefined, define: (_tag: string, c: typeof Card) => (Card = c) },
+        window: {},
+        console: { debug() {}, error() {} },
+      });
+      const element = new Card!();
+      if (layout) element.layout = layout;
+      element.setConfig(config);
+      return element.style;
+    }
+
+    it('fills the screen in a panel view, so that the tab bar stays visible', () => {
+      const { height, maxHeight, marginBottom } = card({}, 'panel');
+      for (const part of ['100dvh', '--header-height', '--safe-area-inset-top', '--safe-area-inset-bottom']) {
+        expect(height).toContain(part);
+      }
+      expect(maxHeight).toBe('');
+      expect(marginBottom).toContain('env(safe-area-inset-bottom');
+    });
+
+    it('keeps heights from older instructions within the screen', () => {
+      const old = 'calc(100vh - var(--header-height, 56px))';
+      const { height, maxHeight } = card({ height: old }, 'panel');
+      expect(height).toBe(old);
+      expect(maxHeight).toContain('--safe-area-inset-top');
+    });
+
+    it('leaves other views and other heights alone', () => {
+      expect(card({})).toMatchObject({ height: '', maxHeight: '', marginBottom: '' });
+      expect(card({ height: '80vh' })).toMatchObject({ height: '80vh', maxHeight: '' });
+      expect(card({ height: 'auto' }, 'panel')).toMatchObject({ height: 'auto', maxHeight: '' });
+    });
   });
 
   it('has a committed copy matching the generator (run npm run build)', () => {

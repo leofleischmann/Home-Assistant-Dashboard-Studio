@@ -93,10 +93,11 @@ appear there. The card closes that gap:
 ```yaml
 type: custom:dashboard-studio-card
 project: home # omit → workspace's active project
-# Screen minus HA's header and, on phones, status bar and home indicator.
-# Omit `height` → card shrinks to its content.
-height: calc(100dvh - var(--header-height, 56px) - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px))
 ```
+
+In a panel view the card fills the screen, so a tab bar at the bottom stays in
+view. Elsewhere it is as high as its content. Set `height` to override that, e.g.
+`height: 80vh`, or `height: auto` for the content height in a panel view.
 
 From there it is an ordinary dashboard: selectable as the default, sortable in the
 sidebar, per-user visibility. Editing stays in the panel; the card only renders.

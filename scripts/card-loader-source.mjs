@@ -29,6 +29,15 @@ const IMPL_URL = '${implUrl}';
 const IMPL_TAG = 'homeassistant-dashboard-studio-card-impl';
 const CARD_TAG = 'dashboard-studio-card';
 
+// Was in einer Panel-Ansicht (eine Karte, volle Flaeche) vom Schirm uebrig ist:
+// ohne HAs Kopfzeile und die Raender, die HA um die Ansicht laesst. Bis an die
+// Unterkante, soweit das Dashboard den Rand dort selbst freihaelt (env()).
+const BOTTOM = 'env(safe-area-inset-bottom, 0px)';
+const FILL =
+  'calc(100vh - var(--header-height, 56px) - var(--safe-area-inset-top, 0px)' +
+  ' - var(--safe-area-inset-bottom, 0px) - var(--view-container-padding-top, 0px)' +
+  ' - var(--view-container-padding-bottom, 0px) + ' + BOTTOM + ')';
+
 let pending = null;
 
 function loadImpl() {
@@ -46,6 +55,17 @@ class DashboardStudioCard extends HTMLElement {
     this._hass = null;
     this._inner = null;
     this._failed = false;
+    this._layout = null;
+  }
+
+  // Setzt Home Assistant: 'panel', wenn die Karte allein die Ansicht fuellt.
+  set layout(layout) {
+    this._layout = layout;
+    this._size();
+  }
+
+  get layout() {
+    return this._layout;
   }
 
   setConfig(config) {
@@ -59,12 +79,30 @@ class DashboardStudioCard extends HTMLElement {
       throw new Error('"height" muss eine CSS-Laenge sein, z. B. "80vh".');
     }
     this._config = config;
-    // Die Hoehe muss auf DIESES Element: Lovelace layoutet die Huelle, nicht
-    // das Element darin. Ohne Angabe schrumpft die Karte auf ihren Inhalt.
-    this.style.display = 'block';
-    this.style.height = config.height || '';
+    this._size();
     if (this._inner) this._inner.setConfig(config);
     else void this._upgrade();
+  }
+
+  // Die Hoehe muss auf DIESES Element: Lovelace layoutet die Huelle, nicht das
+  // Element darin. In einer Panel-Ansicht fuellt die Karte genau den Schirm,
+  // damit eine Navigation am unteren Rand sichtbar bleibt; sonst schrumpft sie
+  // auf ihren Inhalt. Hoehen in vh sind fuer den Schirm gedacht und duerfen in
+  // der Panel-Ansicht nicht darueber hinausragen.
+  _size() {
+    const height = (this._config && this._config.height) || '';
+    const panel = this._layout === 'panel';
+    const style = this.style;
+    style.display = 'block';
+    this._set('height', panel && !height ? FILL : height);
+    this._set('maxHeight', panel && /vh/.test(height) ? FILL : '');
+    style.marginBottom = panel && (!height || /vh/.test(height)) ? 'calc(-1 * ' + BOTTOM + ')' : '';
+  }
+
+  // Aeltere WebViews kennen dvh nicht und behalten dann die Angabe in vh.
+  _set(property, value) {
+    this.style[property] = value;
+    if (value === FILL) this.style[property] = value.replace('100vh', '100dvh');
   }
 
   set hass(hass) {
