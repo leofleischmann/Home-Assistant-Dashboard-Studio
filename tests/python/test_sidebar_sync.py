@@ -21,16 +21,18 @@ class Frontend(types.ModuleType):
     def __init__(self) -> None:
         super().__init__("homeassistant.components.frontend")
         self.panels: dict[str, str] = {}
+        self.configs: dict[str, dict] = {}
 
     def async_panel_exists(self, _hass, url_path):
         return url_path in self.panels
 
     def async_register_built_in_panel(
-        self, _hass, *, sidebar_title, frontend_url_path, update, **_kwargs
+        self, _hass, *, sidebar_title, frontend_url_path, update, config, **_kwargs
     ):
         if not update and frontend_url_path in self.panels:
             raise ValueError(f"Overwriting panel {frontend_url_path}")
         self.panels[frontend_url_path] = sidebar_title
+        self.configs[frontend_url_path] = config
         EVENTS.append(("register", frontend_url_path))
 
     def async_remove_panel(self, _hass, url_path):
@@ -120,6 +122,13 @@ class SidebarTest(unittest.IsolatedAsyncioTestCase):
         await dispatch(listeners[0], renamed)
         await asyncio.gather(*hass.tasks)
         self.assertEqual(list(frontend.panels.values()), ["Zuhause"])
+
+    async def test_panels_take_care_of_the_screen_edges(self) -> None:
+        # Otherwise HA (2026.8+) adds padding around a panel that already fills the
+        # screen, which pushes the bottom of every dashboard off a phone's screen.
+        await panels.async_sync_sidebar_panels(Hass(), self.workspace)
+        for config in frontend.configs.values():
+            self.assertTrue(config["_panel_custom"]["handle_safe_area"])
 
     async def test_unchanged_panels_are_not_announced_again(self) -> None:
         # Every announcement makes each connected client reload its panel list.

@@ -92,8 +92,10 @@ appear there. The card closes that gap:
 
 ```yaml
 type: custom:dashboard-studio-card
-project: home                                    # omit → workspace's active project
-height: calc(100vh - var(--header-height, 56px)) # omit → card shrinks to its content
+project: home # omit → workspace's active project
+# Screen minus HA's header and, on phones, status bar and home indicator.
+# Omit `height` → card shrinks to its content.
+height: calc(100dvh - var(--header-height, 56px) - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px))
 ```
 
 From there it is an ordinary dashboard: selectable as the default, sortable in the

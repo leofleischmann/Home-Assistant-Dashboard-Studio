@@ -114,6 +114,9 @@ def _register_project_panel(
         "module_url": module_url,
         "embed_iframe": False,
         "trust_external": False,
+        # The panel fills the screen and keeps clear of status bar and home
+        # indicator itself (studio.css). Otherwise HA adds padding around it.
+        "handle_safe_area": True,
     }
     config: dict[str, Any] = {
         "project_id": project_id,

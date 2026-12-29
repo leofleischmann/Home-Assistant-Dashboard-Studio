@@ -22,11 +22,11 @@
   --rd-shell-pad-y: 0px;
   --rd-shell-pad-x: 0px;
   --rd-content-pad: 12px;
-  padding:
-    max(var(--rd-shell-pad-y), env(safe-area-inset-top, 0px))
-    max(var(--rd-shell-pad-x), env(safe-area-inset-right, 0px))
-    max(var(--rd-shell-pad-y), env(safe-area-inset-bottom, 0px))
-    max(var(--rd-shell-pad-x), env(safe-area-inset-left, 0px));
+  /* Only the bottom can touch the screen edge: the Studio's top bar (or HA's, for
+     a card) is above, and the Studio keeps clear of the sides. */
+  --rd-shell-edge-bottom: env(safe-area-inset-bottom, 0px);
+  padding: var(--rd-shell-pad-y) var(--rd-shell-pad-x)
+    max(var(--rd-shell-pad-y), var(--rd-shell-edge-bottom));
   background: var(--rd-bg);
   color: var(--rd-text);
   font-family: var(
@@ -46,6 +46,10 @@
 .rd-root > .rd-page-shell {
   flex: 1;
   min-height: 0;
+}
+/* A tab bar reaches down to the edge and adds the inset itself (layout.css). */
+.rd-root:has(> .rd-page-shell > .rd-tabs:not(.rd-tabs--segment)) {
+  --rd-shell-edge-bottom: 0px;
 }
 
 /* Optional outer inset for docs / blank starters — not the default panel look. */

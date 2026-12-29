@@ -14,13 +14,36 @@
   --rd-danger: #e0483d;
   --rd-shadow: 0 1px 2px rgba(16, 18, 40, 0.04), 0 6px 20px rgba(16, 18, 40, 0.05);
 
+  /* Screen edges covered by the device: status bar, notch, home indicator.
+     HA leaves them to us (handle_safe_area in panels.py). */
+  --rd-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   min-height: 100%;
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  /* HA's "content" insets are 0 where its sidebar already covers the edge. */
+  padding-left: var(
+    --safe-area-content-inset-left,
+    var(--safe-area-inset-left, env(safe-area-inset-left, 0px))
+  );
+  padding-right: var(
+    --safe-area-content-inset-right,
+    var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+  );
+  /* Dashboards add env(safe-area-inset-bottom) themselves, so that a tab bar can
+     reach the edge. Only add what env() misses: the variables of the Android app. */
+  padding-bottom: max(0px, var(--rd-safe-bottom) - env(safe-area-inset-bottom, 0px));
   background: var(--primary-background-color, #f3f4f8);
   color: var(--primary-text-color, #1b1c22);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.rd-studio.is-editing {
+  padding-bottom: var(--rd-safe-bottom);
 }
 
 /* Top bar */
