@@ -80,6 +80,31 @@ export {
   type UseEntityAgeResult,
 } from './entityAge';
 export { useEntityActions, type EntityActions } from './actions';
+export {
+  useSwitch,
+  useLight,
+  useCover,
+  useClimate,
+  useFan,
+  useMediaPlayer,
+  useNumber,
+  useSelect,
+  type NumberControl,
+  type SelectControl,
+  type ToggleControl,
+  type ColorControl,
+  type DeviceControl,
+  type SwitchControl,
+  type LightControl,
+  type CoverControl,
+  type ClimateControl,
+  type FanControl,
+  type MediaPlayerControl,
+  type Rgb,
+} from './controls';
+export { useHold, type UseHoldOptions, type UseHoldResult } from './hold';
+export { haptic, openMoreInfo, type HapticKind } from '../frontend';
+export { kelvinToRgb } from '../sources/lightColor';
 // Entity-action helpers — public so ejected widget sources resolve against `@ha`.
 export {
   entityDomain,

@@ -1,0 +1,79 @@
+.rd-control {
+  --rd-control-inset: calc(var(--rd-control-height, 42px) / 8);
+  --rd-control-handle: 4px;
+  --rd-control-knob: calc(var(--rd-control-height, 42px) / 4);
+  position: relative;
+  width: 100%;
+  height: var(--rd-control-height, 42px);
+  border-radius: var(--rd-control-radius, 12px);
+  background: var(--rd-control-track, color-mix(in srgb, var(--rd-text) 10%, transparent));
+  overflow: hidden;
+  outline: none;
+  cursor: pointer;
+  /* Sideways is the slider's, up and down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rd-control.has-track {
+  background: var(--rd-control-image);
+}
+.rd-control:focus-visible {
+  box-shadow: 0 0 0 2px var(--rd-card-bg), 0 0 0 4px var(--rd-accent);
+}
+.rd-control.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A full bar pushed in from the left, so its rounded end stays round. */
+.rd-control__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--rd-control-fill, var(--rd-accent));
+  transform: translateX(calc((var(--rd-control-ratio) - 1) * (100% - 2 * var(--rd-control-inset) - var(--rd-control-handle))));
+  transition: transform 0.16s ease;
+  pointer-events: none;
+}
+.rd-control__fill::after,
+.rd-control__cursor::after {
+  content: '';
+  position: absolute;
+  inset: 25% 0;
+  width: var(--rd-control-handle);
+  border-radius: 999px;
+}
+.rd-control__fill::after {
+  left: auto;
+  right: var(--rd-control-inset);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+.rd-control__cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rd-control-ratio) * (100% - var(--rd-control-knob)));
+  width: var(--rd-control-knob);
+  border-radius: min(var(--rd-control-radius, 12px), 8px);
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: left 0.16s ease;
+  pointer-events: none;
+}
+.rd-control__cursor::after {
+  margin: 0 auto;
+  background: rgba(0, 0, 0, 0.3);
+}
+.rd-control.is-active .rd-control__fill,
+.rd-control.is-active .rd-control__cursor {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-control__fill,
+  .rd-control__cursor {
+    transition: none;
+  }
+}

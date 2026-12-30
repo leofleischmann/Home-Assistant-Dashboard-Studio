@@ -21,7 +21,7 @@ import { useHassReady } from './ready';
 export interface UseTemplateOptions {
   /** Optional hint: HA invalidates only these entities. */
   entity_ids?: string[];
-  /** Jinja variables, e.g. `{ name: 'Leo' }`. */
+  /** Jinja variables, e.g. `{ name: 'Alex' }`. */
   variables?: Record<string, unknown>;
   /** Parse HA result (default: `string`). */
   parse?: 'string' | 'boolean' | 'number';

@@ -1,54 +1,99 @@
 # <img src="https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/icon.png" width="36" align="top" alt=""> Home Assistant Dashboard Studio
 
-![Preview](https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/preview.png)
+**Write your Home Assistant dashboard as real React code, in Home Assistant, with a live preview.**
+The SDK takes care of the devices. You decide what it looks like.
 
-## The problem
+![A 3D flat on a dashboard: dimming a lamp lights up the room in the model, rooms are coloured by temperature, a scene starts, and the timeline shows the flat over the last day](https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/loft.webp)
 
-Home Assistant dashboards are great for quick cards, but painful when you want **real UI code**: reusable components, live entity data, charts, and layouts you fully control. YAML and card stacks hit a ceiling fast.
+This is [`examples/loft`](examples/loft/), a dashboard like you can write one. The model is drawn by the
+dashboard itself, without any library: lamps light up the rooms in their real colour and brightness,
+the sun comes in through the right windows, and the timeline shows the flat as it was over the last 24 hours.
 
-## The solution
+| On the phone | Temperature | Movie night |
+| :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/phone.webp" width="270" alt="The flat with the controls of the living room below it"> | <img src="https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/phone-temperature.webp" width="270" alt="The rooms coloured by temperature"> | <img src="https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/phone-movie.webp" width="270" alt="Zoomed into the living room, dimmed, the TV is on"> |
 
-**Home Assistant Dashboard Studio** adds **custom panels** to Home Assistant with a built-in code editor and **live preview**. Each dashboard gets its **own sidebar entry** — two dashboards means two sidebar items, no manual panel setup. You write JSX against a small SDK (`@ha`, `@ha/ui`, `@ha/layout`, `@ha/format`), save in HA, and run it as a panel — **no Node.js on your HA server**, no `configuration.yaml` entry. Code survives HACS updates and normal backups.
-
-Fresh installs ship a **showcase dashboard** (Widgets, Charts, Hooks, Layout, Format) as the default sidebar entry. You can add more dashboards anytime — each one appears in the sidebar automatically after you save.
-
----
-
-## Install (HACS)
-
-1. **HACS → Integrations → ⋮ → Custom repositories** → `https://github.com/leofleischmann/Home-Assistant-Dashboard-Studio` (category: **Integration**)
-2. Install **Home Assistant Dashboard Studio** → restart HA
-3. **Settings → Devices & services → Add integration** → **Home Assistant Dashboard Studio**
-
----
-
-## Build a dashboard (in HA)
-
-1. Sidebar → open a dashboard (e.g. **Dashboard** on first install)
-2. **✎ Edit** — files + editor on the left, live preview on the right
-3. **Ctrl/⌘ + S** to save · **◀ View** for fullscreen
-4. **+ New** creates another dashboard; after saving, switch to it via the sidebar (new entry appears automatically)
+## One hook per device
 
 ```tsx
-import { useEntity } from '@ha';
-import { Stat } from '@ha/ui';
-import { num } from '@ha/format';
+import { useLight } from '@ha';
+import { Slider } from '@ha/ui';
 
-export default function Dashboard() {
-  const temp = useEntity('sensor.outdoor_temperature');
-  return <Stat label="Outside" value={num(temp?.state)} unit="°C" />;
+export default function Lamp() {
+  const lamp = useLight('light.living_room');
+  return (
+    <div>
+      <button onClick={lamp.toggle}>{lamp.name}</button>
+      <Slider {...lamp.brightness} />
+      <Slider {...lamp.colorTemp} />
+    </div>
+  );
 }
 ```
 
-> `@ha/ui` widgets are importable (as above). But the **⚡ inserter doesn't import — it
-> *ejects*:** it copies the widget's source into your dashboard, so nothing the SDK later
-> changes or removes can break it. Both work; eject is the update-safe default.
->
-> Developing with imports and want to *freeze* a file later (e.g. a widget got deprecated)?
-> `npm run eject:imports -- <file…>` rewrites `@ha/ui` widget imports in the given files into
-> editable `#region` blocks (imports merged in place, results validated). Pick exactly what
-> to freeze: `--only A,B` / `--except A,B` choose widgets, `--list` shows what's ejectable per
-> file, `--dry` previews. Unselected (nested) widgets stay imports. One-way by design.
+That is a complete dashboard, and it already does what usually takes the most work:
+
+- **It answers at once.** Taps and drags show immediately and stay until the device confirms them. The slider does not jump back while a lamp is still fading.
+- **It is easy on your network.** Dragging sends a few calls, not one per pixel.
+- **It knows the device.** Limits, steps and features come from Home Assistant. A lamp without colour temperature simply gets no second slider.
+- **It copes with failure.** If a device refuses, the value goes back and `lamp.error` says why.
+
+There is the same for blinds, climate, fans, media players, switches, numbers and selects.
+
+## Try it without Home Assistant
+
+The repository comes with a simulated home. All you need is Node 22:
+
+```bash
+git clone https://github.com/leofleischmann/Home-Assistant-Dashboard-Studio.git
+cd Home-Assistant-Dashboard-Studio
+npm run demo
+```
+
+It opens the loft, the starter dashboard and the editor. No account, no token, no `npm install`.
+
+## Install
+
+1. **HACS → ⋮ → Custom repositories** → `https://github.com/leofleischmann/Home-Assistant-Dashboard-Studio`, type **Integration**
+2. Install **Home Assistant Dashboard Studio** and restart Home Assistant (2026.5 or newer)
+3. **Settings → Devices & services → Add integration → Home Assistant Dashboard Studio**
+
+There is no Node.js on your server and nothing to add to `configuration.yaml`. Your code is stored in Home
+Assistant, so it survives updates and is part of your normal backups.
+
+## Write
+
+![The editor: files on the left, code in the middle, the running dashboard on the right](https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/preview.png)
+
+Open a dashboard from the sidebar and press **✎ Bearbeiten** (edit). Every change shows up next to the code, **Ctrl/⌘ + S** saves.
+The editor's own buttons are in German for now; code, SDK and docs are in English.
+
+- **Real projects:** several files, folders and imports, and exact versions of [npm packages](#npm-packages)
+- **⚡ Inserter:** pick an entity and get the value, the action or a finished widget as code
+- **🕘 History:** the last 20 versions of every dashboard, also of deleted ones
+- **As many dashboards as you like:** each gets its own sidebar entry, or runs [as a Lovelace card](#as-a-lovelace-card)
+- **Safe to share:** only admins can edit, everyone else just sees the dashboard. If two people edit the same one, you are asked before anything is replaced
+
+## What is in the SDK
+
+| Module | What you get |
+| --- | --- |
+| `@ha` | **Devices:** `useLight` `useCover` `useClimate` `useFan` `useMediaPlayer` `useSwitch` `useNumber` `useSelect`<br>**Data:** `useEntity` `useEntityHistory` `useEntityStatistics` `useEnergy` `useWeatherForecast` `useCalendarEvents` `useLogbook` `useTemplate`<br>**Home:** `useAreas` `useAreaEntities` `useEntitiesByDomain` `useEntitiesByLabel` `useSun`<br>**App:** `usePersistentState` `useHold` `useTheme` `haptic` `openMoreInfo` `callService` |
+| `@ha/ui` | `Slider`, charts and 42 widgets, from a light tile to a 3D gauge |
+| `@ha/layout` | Pages, tabs, grids, routing |
+| `@ha/format` | Numbers, units, times, state names, icons |
+| `@ha/debug` | Logging you can also read inside the dashboard |
+
+Everything updates live and only redraws what changed. Your own components can use all of React.
+
+The **starter dashboard** that comes with the installation walks you through widgets, charts and hooks, with your own data:
+
+![The starter dashboard with a live sky, key figures and the weather](https://raw.githubusercontent.com/leofleischmann/Home-Assistant-Dashboard-Studio/main/images/starter.webp)
+
+Widgets from the inserter are **copied into your dashboard**, not linked. You can change every line, and no later
+update can break them. Importing them from `@ha/ui` works as well.
+
+---
 
 ### npm packages
 
@@ -80,11 +125,11 @@ itself and `@ha/*` cannot be listed here — the panel supplies them. A package 
 else the panel cannot supply is refused with a message naming the dependency
 instead of failing somewhere deep in the browser.
 
-### Run a dashboard as a Lovelace card (and make it your default)
+### As a Lovelace card
 
 Sidebar entries are **custom panels**, and HA's default-dashboard picker only
 lists its own built-in panels plus Lovelace dashboards — a custom panel can never
-appear there. The card closes that gap:
+appear there. The card closes that gap, so a dashboard can also be your start page:
 
 1. **Settings → Dashboards → Add dashboard**
 2. Add a view of type **Panel (1 card)** — masonry/sections squeeze a dashboard into one column
@@ -107,101 +152,26 @@ pulls the panel bundle in only once a card is actually rendered. After an update
 hard-reload the frontend once (HA's service worker caches the page that
 references the loader).
 
-| Topic | Notes |
-| --- | --- |
-| **Multiple dashboards** | One sidebar entry per project; rename updates the sidebar title on save |
-| **Files** | Multi-file projects in the file panel; `./components/Card.tsx` imports work. ⌂ = entry file |
-| **Insert entities** | **⚡ Sensor / Action** — value, service, template, ID, or **widgets (eject)** + gallery |
-| **Widgets = eject** | The inserter copies a widget's source into your dashboard (folded `#region`, nested widgets cascade) and drops the `<Tag/>` — fully editable, and SDK changes can't break it. Importing from `@ha/ui` directly (as above) still works too. |
-| **Modules** | `@ha`, `@ha/ui`, `@ha/layout`, `@ha/format`, `react` — plus anything in `packages.json` |
-| **Lovelace card** | `custom:dashboard-studio-card` renders a project inside a normal dashboard — see above |
-| **Mobile** | View-only, no editor |
-| **Who can edit** | Admins only — dashboard code runs with the permissions of whoever opens it. Everyone else can view. |
-| **Saving** | Only the dashboards you changed are written. If someone else saved the same one meanwhile, you are asked before replacing it. |
-| **🕘 History** | The last 20 replaced versions per dashboard, plus deleted ones — open one in the editor, or restore it |
+### In your own editor
 
-### SDK (short)
-
-| Module | What you get |
-| --- | --- |
-| `@ha` | Entity hooks, history, logbook, weather, energy, templates, persistent state, `callService`, … |
-| `@ha/ui` | Stats, charts, domain cards, featured widgets (`SunArc`, `Minitimeline`, …) — importable, but the inserter ejects them (update-safe) |
-| `@ha/layout` | `PageShell`, `Tabs`, grids, routing helpers |
-| `@ha/format` | Numbers, labels, time, icons |
-
-Explore the **Hooks**, **Widgets**, and **Format** pages in the default dashboard. [Releases](https://github.com/leofleischmann/Home-Assistant-Dashboard-Studio/releases) for changelog.
-
----
-
-## Local dev (optional)
-
-Clone this repo (not the HACS zip), use **VS Code + live HA data**:
+Clone the repository and work with your own Home Assistant data in VS Code:
 
 ```bash
 npm install
-cp .env.local.example .env.local   # VITE_HASS_URL + long-lived token
-npm run sync:pull                  # HA → ./dashboard/
-npm run dev                        # preview + entity snippets
+cp .env.local.example .env.local   # URL and long-lived token
+npm run sync:pull                  # Home Assistant → ./dashboard/
+npm run dev                        # live preview
+npm run sync:push                  # ./dashboard/ → Home Assistant
 ```
 
-`npm run sync:push` uploads only what changed, asks before replacing a dashboard that was
-edited in HA since the last sync, and never deletes one it did not sync before.
-`npm run sync:watch` pushes on save. Windows: `studio.bat`. `./dashboard/` is gitignored (your workspace: one folder per dashboard, e.g. `./dashboard/home/`, plus `.studio.json`).
+`sync:push` uploads only what changed and asks before it replaces a dashboard that was edited in Home Assistant
+meanwhile. `sync:watch` uploads on save. `./dashboard/` is ignored by git, so your home stays private.
 
-### SDK reference & AI tools
+`sync:pull` also writes the types of all your entities and a reference of the SDK next to your code, which helps
+editors and AI assistants alike. For those there is an [MCP server](mcp-server/README.md), too.
+`npm run eject:imports -- <file>` turns widget imports into editable copies later on.
 
-```bash
-npm run doctor              # check a running HA against this checkout
-npm run gen:sdk-reference   # docs/sdk-reference.json + .md (no HA needed)
-npm run gen:all               # SDK reference + entity types (needs .env.local)
-```
+## Contributing
 
-After `sync:pull`, entity types (`ha-entities.d.ts`, `ENTITIES.md`) and `SDK-REFERENCE.json` land in `./dashboard/` next to your project.
-
-**Cursor MCP** (optional): see [`mcp-server/README.md`](mcp-server/README.md) for live SDK + entity tools in the editor.
-
----
-
-## Contributing to the panel itself
-
-```bash
-npm run build   # → custom_components/.../dashboard.v*.js + card-loader.v*.js (also
-                #   regenerates the embedded default project + eject sources)
-npm run lint    # ESLint — no-console, no-debugger, react-hooks rules
-npm test        # Vitest — eject generator, freeze logic, saving, CLI⇄studio + card-loader drift
-npm run test:python   # integration — admin check, conflicts, history (no HA install needed)
-```
-
-Add a new importable module (`@ha/…`) in [`src/sdk/modules.ts`](src/sdk/modules.ts) — the
-single manifest that the runtime registry, `tsconfig` paths, the compile-check and the SDK
-reference all derive from (a test fails if they drift). New domain widgets ship their catalog
-metadata in a `defineWidget()` descriptor right next to the component
-(`cards/domain/<x>.widget.ts`), assembled in [`catalog/domain.ts`](src/sdk/ui/catalog/domain.ts) —
-no separate metadata tree. Eject sources are generated automatically via
-`npm run gen:eject-sources` (run by `build`) — no per-widget maintenance.
-Starter dashboard: [`default-dashboard/`](default-dashboard/).
-
-npm packages: [`src/studio/packages.mjs`](src/studio/packages.mjs) holds the manifest rules,
-the CDN url and the import rewrite (plain JS, shared with the Node compile check like
-`moduleResolve.mjs`). [`src/studio/externals.ts`](src/studio/externals.ts) loads a package
-before `compileProject()` runs — that call is synchronous, so everything a project imports
-has to be in the registry first. [`vendor.py`](custom_components/homeassistant_dashboard_studio/vendor.py)
-stores the downloads under `.storage`; it mirrors the naming rules, and
-[`tests/packages.test.ts`](tests/packages.test.ts) fails if the two drift.
-
-The Lovelace card lives in [`src/card.tsx`](src/card.tsx) and ships inside the panel
-bundle. `custom_components/.../card-loader.v*.js` is generated during `build` from
-[`scripts/card-loader-source.mjs`](scripts/card-loader-source.mjs) and registered with
-`add_extra_js_url`: it loads on every frontend page but stays a few hundred lines, and
-imports the bundle only when a card actually renders. Element tag and bundle URL are
-mirrored across the card, the loader and `panels.py` — [`tests/card-loader.test.ts`](tests/card-loader.test.ts)
-fails if they drift.
-
-The `@ha` data layer is split by concern: `hass/sources/` (framework-agnostic
-fetchers + caches), `hass/stores/` (reactive state singletons), and `hass/hooks/`
-(the React bindings — the only layer that imports `react`; a test enforces this).
-Stores share the `createListenerSet` / `createKeyedListeners` primitives in
-[`src/sdk/internal/listeners.ts`](src/sdk/internal/listeners.ts).
-
-CI ([`.github/workflows/validate.yml`](.github/workflows/validate.yml)) mirrors these: build,
-lint, tests, and committed generated files / bundles in sync.
+Bugs and ideas are welcome in the [issues](https://github.com/leofleischmann/Home-Assistant-Dashboard-Studio/issues). How the code is organised is described in
+[CONTRIBUTING.md](CONTRIBUTING.md), what changed in the [releases](https://github.com/leofleischmann/Home-Assistant-Dashboard-Studio/releases).

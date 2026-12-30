@@ -1,5 +1,5 @@
-import { callService, useEntity } from '../../../hass/hooks';
-import { isAvailable } from '../../../format';
+import { useMediaPlayer } from '../../../hass/hooks';
+import { Slider } from '../../Slider';
 
 export function MediaPlayerCard({
   entityId,
@@ -8,53 +8,30 @@ export function MediaPlayerCard({
   entityId: string;
   label?: string;
 }) {
-  const player = useEntity(entityId);
-  const name = label ?? player?.attributes.friendly_name ?? entityId;
-  const title = (player?.attributes.media_title as string | undefined) ?? '–';
-  const artist = player?.attributes.media_artist as string | undefined;
-  const playing = player?.state === 'playing';
-  const volRaw = player?.attributes.volume_level;
-  const volume =
-    typeof volRaw === 'number' ? Math.round(volRaw * 100) : undefined;
-  const usable = isAvailable(player);
+  const player = useMediaPlayer(entityId);
+  const { artist, playing, volume } = player;
 
   return (
     <div className="rd-card rd-media">
       <div className="rd-media__head">
-        <span className="rd-media__name">{name}</span>
+        <span className="rd-media__name">{label ?? player.name}</span>
         <button
           className={`rd-media__play ${playing ? 'is-playing' : ''}`}
-          disabled={!usable}
+          disabled={!player.available}
           aria-label={playing ? 'Pause' : 'Abspielen'}
-          onClick={() =>
-            callService('media_player', 'media_play_pause', { entity_id: entityId })
-          }
+          onClick={player.playPause}
         >
           {playing ? '⏸' : '▶'}
         </button>
       </div>
       <div className="rd-media__track">
-        <span className="rd-media__title">{title}</span>
+        <span className="rd-media__title">{player.title ?? '–'}</span>
         {artist && <span className="rd-media__artist">{artist}</span>}
       </div>
-      {volume !== undefined && (
+      {volume.supported && (
         <div className="rd-media__vol">
-          <span className="rd-media__vol-label">🔊 {volume} %</span>
-          <input
-            type="range"
-            className="rd-slider__input"
-            min={0}
-            max={100}
-            step={1}
-            value={volume}
-            disabled={!usable}
-            onChange={(e) =>
-              callService('media_player', 'volume_set', {
-                entity_id: entityId,
-                volume_level: Number(e.target.value) / 100,
-              })
-            }
-          />
+          <span className="rd-media__vol-label">🔊 {volume.text}</span>
+          <Slider {...volume} />
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
-import { callService, useEntity } from '../../../hass/hooks';
-import { entityDisplayName, isAvailable, pct } from '../../../format';
+import { useFan } from '../../../hass/hooks';
+import { Slider } from '../../Slider';
 
 /** Fan — toggle and optional speed percentage. */
 export function FanCard({
@@ -9,11 +9,8 @@ export function FanCard({
   entityId: string;
   label?: string;
 }) {
-  const fan = useEntity(entityId);
-  const name = label ?? entityDisplayName(fan, entityId);
-  const on = fan?.state === 'on';
-  const speedPct = fan?.attributes.percentage as number | undefined;
-  const usable = isAvailable(fan);
+  const fan = useFan(entityId);
+  const name = label ?? fan.name;
 
   return (
     <div className="rd-card rd-fan">
@@ -21,32 +18,19 @@ export function FanCard({
         <span className="rd-fan__name">{name}</span>
         <button
           type="button"
-          className={`rd-switch ${on ? 'is-on' : ''}`}
-          disabled={!usable}
+          className={`rd-switch ${fan.on ? 'is-on' : ''}`}
+          disabled={!fan.available}
           aria-label={`${name} schalten`}
-          onClick={() => callService('fan', 'toggle', { entity_id: entityId })}
+          aria-pressed={fan.on}
+          onClick={fan.toggle}
         >
           <span className="rd-switch__knob" />
         </button>
       </div>
-      {speedPct !== undefined && (
+      {fan.speed.supported && (
         <div className="rd-fan__speed">
-          <span>{pct(String(speedPct))}</span>
-          <input
-            type="range"
-            className="rd-slider__input"
-            min={0}
-            max={100}
-            step={1}
-            value={on ? speedPct : 0}
-            disabled={!usable}
-            onChange={(e) =>
-              callService('fan', 'set_percentage', {
-                entity_id: entityId,
-                percentage: Number(e.target.value),
-              })
-            }
-          />
+          <span>{fan.speed.text}</span>
+          <Slider {...fan.speed} />
         </div>
       )}
     </div>

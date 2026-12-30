@@ -38,6 +38,7 @@ import { ResponsiveGrid } from '@ha/layout';
 import { WeatherForecastRow } from '@ha/ui';
 import { PageHead } from '../components/PageHead';
 import { HookDemoCard } from '../components/HookDemoCard';
+import { ControlsSection } from '../components/ControlsSection';
 import { DashboardStateSection } from '../components/DashboardStateSection';
 import { byDomain, numericSensors } from '../lib/pickers';
 
@@ -234,6 +235,8 @@ export function HooksPage() {
           </HookDemoCard>
         </ResponsiveGrid>
       </Section>
+
+      <ControlsSection />
 
       <Section title="@ha — Aktionen">
         <p className="rd-dd-lead">
