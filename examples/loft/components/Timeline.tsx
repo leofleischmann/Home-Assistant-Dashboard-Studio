@@ -9,8 +9,8 @@ const PLAY_MS = 18_000;
 const SNAP = 0.985;
 
 /**
- * Drag it, and the flat shows how it was. Every lamp has a lane in its own
- * colour; behind them lies the sky, bright by day and dark at night.
+ * Drag it, and the flat shows how it was. Every lamp has a lane that shows when
+ * it was on; behind them lies the sky, bright by day and dark at night.
  */
 export function Timeline({ past, now, moment, onMoment, sun }: {
   past: Past;
@@ -77,7 +77,7 @@ export function Timeline({ past, now, moment, onMoment, sun }: {
             return (
               <span key={light} title={name}>
                 {steps.map(({ t, v }, i) => v.pct > 0 && (
-                  <i key={t} style={{ left: at(Math.max(from, t)), right: `calc(100% - ${at(steps[i + 1]?.t ?? now)})`, background: `rgb(${v.rgb.join(' ')})`, opacity: 0.35 + v.pct / 155 }} />
+                  <i key={t} style={{ left: at(Math.max(from, t)), right: `calc(100% - ${at(steps[i + 1]?.t ?? now)})` }} />
                 ))}
               </span>
             );

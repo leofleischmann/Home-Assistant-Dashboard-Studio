@@ -226,7 +226,8 @@ async function callService(domain, service, data = {}, target = {}) {
 
 /* ── History ──────────────────────────────────────────────── */
 
-const row = (id, t, state, attributes = {}) => ({ entity_id: id, state: String(state), attributes, last_changed: iso(t), last_updated: iso(t) });
+// Like the real recorder: of a lamp it keeps on and off, but neither brightness nor colour.
+const row = (id, t, state) => ({ entity_id: id, state: String(state), attributes: { friendly_name: states[id].attributes.friendly_name }, last_changed: iso(t), last_updated: iso(t) });
 
 function historyOf(id, from, to) {
   if (SERIES[id]) return Array.from({ length: Math.floor((to - from) / (10 * 60_000)) + 1 }, (_, i) => row(id, from + i * 600_000, SERIES[id](from + i * 600_000).toFixed(2)));
@@ -235,16 +236,16 @@ function historyOf(id, from, to) {
     let last;
     for (let t = from; t < to; t += 120_000) {
       const lamp = lampAt(id, t);
-      if (lamp === last && out.length) continue;
+      if (Boolean(lamp) === Boolean(last) && out.length) continue;
       last = lamp;
-      out.push(row(id, t, lamp ? 'on' : 'off', lamp ? { brightness: Math.round(lamp[2] * 2.55), color_temp_kelvin: lamp[3] } : {}));
+      out.push(row(id, t, lamp ? 'on' : 'off'));
     }
     return out;
   }
-  return states[id] ? [row(id, from, states[id].state, states[id].attributes)] : [];
+  return states[id] ? [row(id, from, states[id].state)] : [];
 }
 
-async function callApi(_method, path) {
+export async function callApi(_method, path) {
   const url = new URL(path, 'http://demo');
   const [, kind, start] = url.pathname.match(/^\/(history\/period|logbook)\/(.+)$/) ?? [];
   if (kind === 'history/period') {

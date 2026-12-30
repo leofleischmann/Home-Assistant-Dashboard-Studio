@@ -69,7 +69,7 @@ export const STYLES = `
 .lo-time__track { position: relative; padding: 8px 0 20px; cursor: ew-resize; touch-action: none; }
 .lo-time__lanes { display: grid; gap: 3px; padding: 7px 0; border-radius: 8px; background-color: color-mix(in srgb, var(--rd-text) 5%, transparent); overflow: hidden; }
 .lo-time__lanes span { position: relative; height: 7px; }
-.lo-time__lanes i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 2px; }
+.lo-time__lanes i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 2px; background: rgb(240 184 118 / 0.85); }
 .lo-time__track > b { position: absolute; top: 2px; bottom: 15px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--rd-text); }
 .lo-time__track > b::before { content: ''; position: absolute; left: -5px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: inherit; }
 .lo-time__track > small { position: absolute; bottom: 0; transform: translateX(-50%); color: var(--lo-soft); font-size: 11px; }

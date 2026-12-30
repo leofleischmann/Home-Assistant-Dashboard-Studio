@@ -7,7 +7,8 @@ The SDK takes care of the devices. You decide what it looks like.
 
 This is [`examples/loft`](examples/loft/), a dashboard like you can write one. The model is drawn by the
 dashboard itself, without any library: lamps light up the rooms in their real colour and brightness,
-the sun comes in through the right windows, and the timeline shows the flat as it was over the last 24 hours.
+the sun comes in through the right windows, and the timeline replays the last 24 hours: which lights were on,
+how warm it was, where the sun stood.
 
 | On the phone | Temperature | Movie night |
 | :---: | :---: | :---: |

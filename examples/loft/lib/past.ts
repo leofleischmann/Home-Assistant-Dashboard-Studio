@@ -20,6 +20,12 @@ export function lampOf(entity: HassEntity | undefined): Lamp {
   return { pct: typeof brightness === 'number' ? Math.max(1, Math.round(brightness / 2.55)) : 100, rgb };
 }
 
+/**
+ * A lamp in the past is just on or off: Home Assistant never records
+ * brightness or colour. So all of them glow alike in the model.
+ */
+const pastLamp = (entity: HassEntity): Lamp => ({ pct: entity.state === 'on' ? 60 : 0, rgb: [255, 196, 138] });
+
 /** How much light the weather lets through. */
 export const daylightOf = (condition: string | undefined) =>
   ({ sunny: 1, 'clear-night': 1, partlycloudy: 0.75, windy: 0.75, cloudy: 0.25, fog: 0.15 })[condition ?? ''] ?? 0.1;
@@ -36,7 +42,7 @@ export function valueAt<T>(steps: readonly Step<T>[] | undefined, t: number): T 
 
 export type Past = { lamps: Record<string, Step<Lamp>[]>; temperatures: Record<string, HistoryPoint[]> };
 
-/** Lamps need brightness and colour, so their history comes from the REST API. */
+/** `useEntityHistory` returns numbers. For "on" and "off" there is the REST API. */
 export function usePast(): Past {
   const ready = useHassReady();
   const temperatures = useEntityHistory(TEMPERATURES, { hours: HOURS });
@@ -46,11 +52,11 @@ export function usePast(): Past {
     if (!ready) return;
     let gone = false;
     const load = async () => {
-      const query = new URLSearchParams({ filter_entity_id: ROOMS.map((room) => room.light).join(','), end_time: new Date().toISOString(), significant_changes_only: '0' });
+      const query = new URLSearchParams({ filter_entity_id: ROOMS.map((room) => room.light).join(','), end_time: new Date().toISOString(), no_attributes: '1' });
       const groups = (await getAppHass()?.callApi?.('GET', `history/period/${new Date(Date.now() - HOURS * HOUR).toISOString()}?${query}`)) as HassEntity[][] | undefined;
       if (gone || !Array.isArray(groups)) return;
       setLamps(Object.fromEntries(groups.filter((rows) => rows.length).map((rows) =>
-        [rows[0].entity_id, rows.map((row) => ({ t: Date.parse(row.last_updated ?? row.last_changed), v: lampOf(row) }))])));
+        [rows[0].entity_id, rows.map((row) => ({ t: Date.parse(row.last_updated ?? row.last_changed), v: pastLamp(row) }))])));
     };
     const run = () => void load().catch((error) => console.warn('[Loft] no history', error));
     run();

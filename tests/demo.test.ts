@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { validateDashboardProject } from '../scripts/compile-check.mjs';
 
 // The README promises that `npm run demo` works and shows the loft. Both live
@@ -16,6 +16,15 @@ for (const entry of readdirSync(LOFT, { recursive: true }) as string[]) {
 const home = readFileSync(join(ROOT, 'demo/home.js'), 'utf8');
 
 describe('the loft and its simulated home', () => {
+  it('records lamps like Home Assistant does: on and off, no brightness, no colour', async () => {
+    vi.stubGlobal('location', { search: '' });
+    const { callApi } = await import('../demo/home.js');
+    const day = new Date(Date.now() - 86_400_000).toISOString();
+    const [rows] = await callApi('GET', `history/period/${day}?filter_entity_id=light.living_room&end_time=${new Date().toISOString()}`);
+    expect(new Set(rows.map((row: { state: string }) => row.state))).toEqual(new Set(['on', 'off']));
+    for (const { attributes } of rows) expect(Object.keys(attributes)).toEqual(['friendly_name']);
+  });
+
   it('compiles the way the Studio compiles it', () => {
     expect(() => validateDashboardProject({ entry: 'dashboard.tsx', files, label: 'loft' })).not.toThrow();
   });
